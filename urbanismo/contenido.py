@@ -9,9 +9,10 @@ servicios, como SHA.
 
 Este archivo es SOLO EL CONTENIDO.
 
-⚠️ PROVISIONAL: las manzanas de Simón Bolívar y Simón Rodríguez y la empresa de
-Simón Bolívar no se conocen todavía (Skarlet las va a preguntar). El formulario
-deja agregar manzanas, secciones y partidas desde el teléfono, y las recuerda.
+Las manzanas de Simón Rodríguez y Simón Bolívar salen de los planos de manzanas
+que mandó Diego Orta (Planificación) el 26-nov-2026; la lista la aprobó Stephanie
+González ese día (Garmel, implementacion/propuestas/manzanas-de-urbanismo.md). El
+formulario sigue dejando agregar manzanas, secciones y partidas desde el teléfono.
 """
 
 # ── Manzanas y lotes por sector ────────────────────────────────────────────
@@ -48,6 +49,18 @@ MANZANAS = [
     ("M-4",    "Convenio Bielorusos"),
     ("M-5",    "Convenio Bielorusos"),
     ("M-6",    "Convenio Bielorusos"),
+    # Simón Rodríguez (planos del 26-nov-2026). «SR» al final porque el nombre es único en todo el sitio y Ezequiel
+    # Zamora ya tiene M-1 a M-6; «M-6 SR» es como la escribió el primer inspector (15-oct). Las T-41 a T-43 (CVG) no
+    # tienen manzana.
+    ("M-1 SR", "Convenio Rusos"),     # T-01 a T-10
+    ("M-2 SR", "Convenio Rusos"),     # T-11 a T-18
+    ("M-3 SR", "Convenio Rusos"),     # T-19 a T-26
+    ("M-4 SR", "Convenio Rusos"),     # T-27 a T-33
+    ("M-5 SR", "Convenio Rusos"),     # T-34 a T-36
+    ("M-6 SR", "Convenio Rusos"),     # T-37 a T-40
+    # Simón Bolívar (planos del 26-nov-2026).
+    ("M-J",    "Convenio Chinos"),    # J-01 a J-12
+    ("M-D",    "Convenio Chinos"),    # D-01 a D-12
 ]
 
 # ── Secciones y partidas ───────────────────────────────────────────────────

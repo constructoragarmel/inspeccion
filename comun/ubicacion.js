@@ -34,6 +34,26 @@ let _sectorElegido = '';
 const _placeholders = { empresa: (document.getElementById('empresa') || {}).placeholder || '',
                         residente: (document.getElementById('residente') || {}).placeholder || '' };
 
+// ── Manzanas escritas a mano (26-nov-2026) ──
+// Antes de que Simón Rodríguez y Simón Bolívar tuvieran lista, cada inspector escribía la manzana a su manera («M6»,
+// «M-6, T39-T38», «M02; T12»…) y el teléfono la recordaba. Con la lista de los planos (urbanismo/contenido.py) lo
+// recordado y lo que se escriba va a la manzana de la lista. El relevo hace lo mismo con lo que llegue de un teléfono
+// sin actualizar (Garmel, implementacion/relevo-drive/Codigo.gs, _manzanaCanonica): si se cambia aquí, se cambia allá.
+function _sectorDeConvenio(c){ c = String(c || ''); return /Bielor/i.test(c) ? 'EZ' : /Rusos/i.test(c) ? 'SR' : /Chinos/i.test(c) ? 'SB' : c; }   // Bielor primero: «Bielorrusos» contiene «rusos»
+function manzanaCanonica(sector, nombre){
+  const s = _sectorDeConvenio(sector), n = String(nombre || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  let m;
+  if (s === 'SR') {
+    if (n === 'T38-T39, M-06') return 'M-6 SR';
+    if ((m = /^M\s*-?\s*0?([1-6])(?![0-9])/.exec(n))) return 'M-' + m[1] + ' SR';
+  } else if (s === 'SB') {
+    if (n === 'TORRE J 08') return 'M-J';
+    if ((m = /^M\s*-?\s*([JD])(?![A-Z])/.exec(n))) return 'M-' + m[1];
+  } else if (s === 'EZ') {
+    if ((m = /^M\s*-?\s*0?([1-6])$/.exec(n))) return 'M-' + m[1];
+  }
+  return n;
+}
 // ── SHA por manzana (v178, 20-oct-2026, Diego Orta: «hay reportes que son por manzanas») ──
 // Solo en SHA (trae EMPRESA_URB_SHA). Las manzanas del padrón de urbanismo ya están en TORRES_DATA con `m: 1`; aquí se
 // suman las que este teléfono conoce (las agregadas en urbanismo y en SHA) y se decide qué se ve: en «Manzana», solo
@@ -59,7 +79,7 @@ function _sumarManzana(t, c){
 function _manzanasConocidas(){
   let l = [];
   [CLAVE_MZ_SHA, 'garmel_urb_manzanas'].forEach(function(k){ try { const v = JSON.parse(localStorage.getItem(k) || '[]'); if (Array.isArray(v)) l = l.concat(v); } catch(e){} });
-  return l.filter(function(m){ return m && m.t && m.c; });
+  return l.filter(function(m){ return m && m.t && m.c; }).map(function(m){ return Object.assign({}, m, { t: manzanaCanonica(m.c, m.t) }); });
 }
 function _normalManzana(v){
   const r = String(v || '').trim().toUpperCase().replace(/\s+/g, ' ').replace(/^M\s*-?\s*/, '');
@@ -67,7 +87,7 @@ function _normalManzana(v){
 }
 function agregarManzanaSha(){
   const inp = document.getElementById('mz-otra');
-  const t = _normalManzana(inp && inp.value), c = _sectorElegido || document.getElementById('convenio').value;
+  const c = _sectorElegido || document.getElementById('convenio').value, t = manzanaCanonica(c, _normalManzana(inp && inp.value));
   if (!c) { alert('Elija primero el sector.'); return; }
   if (!t) { if (inp) inp.focus(); return; }
   _sumarManzana(t, c);

@@ -328,7 +328,7 @@ body:not(.plan) .item.heredado.her-pr .etq-her{display:none}
     <button type="button" class="hbtn hbtn-saved-list" onclick="abrirInformes()" title="Los informes que hay en este teléfono, enviados y sin enviar">📁 <span>Informes</span><b id="cnt"></b></button>
     <button type="button" class="hbtn hbtn-send" onclick="enviar()" title="Manda a Drive todos los pendientes. Hasta entonces viven solo aquí">📤 <span>Enviar</span><b id="cnt-pend"></b></button>
     <button type="button" class="hbtn hbtn-mas" id="btn-mas" onclick="toggleMasAcciones()" title="Resto de las acciones">⋯ <span>Más</span></button>
-    <span class="pie" id="pie">● <span id="conexion">en línea</span> · v214</span>
+    <span class="pie" id="pie">● <span id="conexion">en línea</span> · v215</span>
     <div class="hdr-sec" id="fila-mas">
       <button type="button" class="hbtn hbtn-pdf" onclick="vistaPrevia()" title="Muestra el informe como saldrá en el PDF, sin enviarlo">🖨️ <span>PDF</span></button>
       <button type="button" class="hbtn hbtn-save" onclick="guardar(true)" title="Guarda en este teléfono. Se guarda solo a los 2 segundos y cada 30">💾 <span>Guardar</span></button>
@@ -428,7 +428,7 @@ body:not(.plan) .item.heredado.her-pr .etq-her{display:none}
 <div id="modal-informes" hidden></div>
 
 <script>
-const TORRES_DATA = [{"t": "M-1 L1", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-1 L2", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-1 L3", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-1 L4", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-2", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-3", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-4", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-5", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-6", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}];
+const TORRES_DATA = [{"t": "M-1 L1", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-1 L2", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-1 L3", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-1 L4", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-2", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-3", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-4", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-5", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-6", "c": "Convenio Bielorrusos", "e": "ADDISON", "r": ""}, {"t": "M-1 SR", "c": "Convenio Rusos", "e": "PROCODIMA, C.A.", "r": ""}, {"t": "M-2 SR", "c": "Convenio Rusos", "e": "PROCODIMA, C.A.", "r": ""}, {"t": "M-3 SR", "c": "Convenio Rusos", "e": "PROCODIMA, C.A.", "r": ""}, {"t": "M-4 SR", "c": "Convenio Rusos", "e": "PROCODIMA, C.A.", "r": ""}, {"t": "M-5 SR", "c": "Convenio Rusos", "e": "PROCODIMA, C.A.", "r": ""}, {"t": "M-6 SR", "c": "Convenio Rusos", "e": "PROCODIMA, C.A.", "r": ""}, {"t": "M-J", "c": "Convenio Chinos", "e": "RACAR INGENIEROS, C.A.", "r": ""}, {"t": "M-D", "c": "Convenio Chinos", "e": "RACAR INGENIEROS, C.A.", "r": ""}];
 const SECTOR_POR_CONVENIO = {
   'Convenio Bielorrusos': 'EZ',   // Ezequiel Zamora
   'Convenio Rusos':      'SR',   // Simón Rodríguez
@@ -2435,6 +2435,26 @@ let _sectorElegido = '';
 const _placeholders = { empresa: (document.getElementById('empresa') || {}).placeholder || '',
                         residente: (document.getElementById('residente') || {}).placeholder || '' };
 
+// ── Manzanas escritas a mano (26-nov-2026) ──
+// Antes de que Simón Rodríguez y Simón Bolívar tuvieran lista, cada inspector escribía la manzana a su manera («M6»,
+// «M-6, T39-T38», «M02; T12»…) y el teléfono la recordaba. Con la lista de los planos (urbanismo/contenido.py) lo
+// recordado y lo que se escriba va a la manzana de la lista. El relevo hace lo mismo con lo que llegue de un teléfono
+// sin actualizar (Garmel, implementacion/relevo-drive/Codigo.gs, _manzanaCanonica): si se cambia aquí, se cambia allá.
+function _sectorDeConvenio(c){ c = String(c || ''); return /Bielor/i.test(c) ? 'EZ' : /Rusos/i.test(c) ? 'SR' : /Chinos/i.test(c) ? 'SB' : c; }   // Bielor primero: «Bielorrusos» contiene «rusos»
+function manzanaCanonica(sector, nombre){
+  const s = _sectorDeConvenio(sector), n = String(nombre || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  let m;
+  if (s === 'SR') {
+    if (n === 'T38-T39, M-06') return 'M-6 SR';
+    if ((m = /^M\s*-?\s*0?([1-6])(?![0-9])/.exec(n))) return 'M-' + m[1] + ' SR';
+  } else if (s === 'SB') {
+    if (n === 'TORRE J 08') return 'M-J';
+    if ((m = /^M\s*-?\s*([JD])(?![A-Z])/.exec(n))) return 'M-' + m[1];
+  } else if (s === 'EZ') {
+    if ((m = /^M\s*-?\s*0?([1-6])$/.exec(n))) return 'M-' + m[1];
+  }
+  return n;
+}
 // ── SHA por manzana (v178, 20-oct-2026, Diego Orta: «hay reportes que son por manzanas») ──
 // Solo en SHA (trae EMPRESA_URB_SHA). Las manzanas del padrón de urbanismo ya están en TORRES_DATA con `m: 1`; aquí se
 // suman las que este teléfono conoce (las agregadas en urbanismo y en SHA) y se decide qué se ve: en «Manzana», solo
@@ -2460,7 +2480,7 @@ function _sumarManzana(t, c){
 function _manzanasConocidas(){
   let l = [];
   [CLAVE_MZ_SHA, 'garmel_urb_manzanas'].forEach(function(k){ try { const v = JSON.parse(localStorage.getItem(k) || '[]'); if (Array.isArray(v)) l = l.concat(v); } catch(e){} });
-  return l.filter(function(m){ return m && m.t && m.c; });
+  return l.filter(function(m){ return m && m.t && m.c; }).map(function(m){ return Object.assign({}, m, { t: manzanaCanonica(m.c, m.t) }); });
 }
 function _normalManzana(v){
   const r = String(v || '').trim().toUpperCase().replace(/\s+/g, ' ').replace(/^M\s*-?\s*/, '');
@@ -2468,7 +2488,7 @@ function _normalManzana(v){
 }
 function agregarManzanaSha(){
   const inp = document.getElementById('mz-otra');
-  const t = _normalManzana(inp && inp.value), c = _sectorElegido || document.getElementById('convenio').value;
+  const c = _sectorElegido || document.getElementById('convenio').value, t = manzanaCanonica(c, _normalManzana(inp && inp.value));
   if (!c) { alert('Elija primero el sector.'); return; }
   if (!t) { if (inp) inp.focus(); return; }
   _sumarManzana(t, c);
@@ -4184,7 +4204,8 @@ function llenarManzanas(c){
 // Lo recordado se lee como lista o nada: una memoria que no es lista rompía
 // el arranque (QC de estrés del 24-sep).
 function manzanasRecordadas(){
-  try { const v = JSON.parse(localStorage.getItem(CLAVE_MANZANAS) || '[]'); return Array.isArray(v) ? v.filter(m => m && m.t && m.c) : []; } catch(e){ return []; }
+  // 26-nov-2026: lo recordado con otro nombre («M6», «M02; T12»…) vuelve como la manzana de la lista (comun/ubicacion.js).
+  try { const v = JSON.parse(localStorage.getItem(CLAVE_MANZANAS) || '[]'); return Array.isArray(v) ? v.filter(m => m && m.t && m.c).map(m => Object.assign({}, m, { t: manzanaCanonica(m.c, m.t) })) : []; } catch(e){ return []; }
 }
 function abrirNuevaManzana(){
   const caja = document.getElementById('nueva-manzana');
@@ -4197,8 +4218,12 @@ function abrirNuevaManzana(){
 // queda en este teléfono para los próximos informes.
 function guardarNuevaManzana(){
   const c = document.getElementById('nm-sector').value;
-  const nombre = (document.getElementById('nm-nombre').value || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  const nombre = manzanaCanonica(c, document.getElementById('nm-nombre').value);
   if (!c || !nombre){ alert('Elija el sector y escriba el nombre de la manzana o lote.'); return; }
+  // 26-nov-2026: si lo escrito es una manzana de la lista de su sector («M6» en Simón Rodríguez), se elige esa.
+  const deLista = TORRES_DATA.find(x => x.t === nombre && x.c === c);
+  if (deLista){ document.getElementById('convenio').value = c; llenarManzanas(c); document.getElementById('torre').value = nombre; alElegirTorre();
+    document.getElementById('nm-nombre').value = ''; document.getElementById('nueva-manzana').hidden = true; return; }
   // El nombre es único en todo el sitio, no por sector: la memoria de la visita
   // anterior va por nombre, y dos «M-2» mezclarían sus historiales.
   const ya = TORRES_DATA.find(x => x.t === nombre);

@@ -255,7 +255,8 @@ function llenarManzanas(c){
 // Lo recordado se lee como lista o nada: una memoria que no es lista rompía
 // el arranque (QC de estrés del 24-sep).
 function manzanasRecordadas(){
-  try { const v = JSON.parse(localStorage.getItem(CLAVE_MANZANAS) || '[]'); return Array.isArray(v) ? v.filter(m => m && m.t && m.c) : []; } catch(e){ return []; }
+  // 26-nov-2026: lo recordado con otro nombre («M6», «M02; T12»…) vuelve como la manzana de la lista (comun/ubicacion.js).
+  try { const v = JSON.parse(localStorage.getItem(CLAVE_MANZANAS) || '[]'); return Array.isArray(v) ? v.filter(m => m && m.t && m.c).map(m => Object.assign({}, m, { t: manzanaCanonica(m.c, m.t) })) : []; } catch(e){ return []; }
 }
 function abrirNuevaManzana(){
   const caja = document.getElementById('nueva-manzana');
@@ -268,8 +269,12 @@ function abrirNuevaManzana(){
 // queda en este teléfono para los próximos informes.
 function guardarNuevaManzana(){
   const c = document.getElementById('nm-sector').value;
-  const nombre = (document.getElementById('nm-nombre').value || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  const nombre = manzanaCanonica(c, document.getElementById('nm-nombre').value);
   if (!c || !nombre){ alert('Elija el sector y escriba el nombre de la manzana o lote.'); return; }
+  // 26-nov-2026: si lo escrito es una manzana de la lista de su sector («M6» en Simón Rodríguez), se elige esa.
+  const deLista = TORRES_DATA.find(x => x.t === nombre && x.c === c);
+  if (deLista){ document.getElementById('convenio').value = c; llenarManzanas(c); document.getElementById('torre').value = nombre; alElegirTorre();
+    document.getElementById('nm-nombre').value = ''; document.getElementById('nueva-manzana').hidden = true; return; }
   // El nombre es único en todo el sitio, no por sector: la memoria de la visita
   // anterior va por nombre, y dos «M-2» mezclarían sus historiales.
   const ya = TORRES_DATA.find(x => x.t === nombre);
