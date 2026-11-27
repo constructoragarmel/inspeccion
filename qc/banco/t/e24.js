@@ -26,15 +26,15 @@ if (pagina === 'obra') {
   { const ins = document.querySelector('.inspector-select'); Q.elegir(ins, [...ins.options].map(o => o.value).filter(Boolean)[0]); await esperar(300); }
   if (!document.querySelector('#estatus .ck-lbl.on')) [...document.querySelectorAll('#estatus .ck-lbl')].find(l => /progreso/.test(l.textContent)).click();
   abrirPlanilla(); await hasta(() => E().P && !!$('#pl-cuerpo .pl-g'), 15000); await esperar(250);
-  for (let p = 0; p <= 15; p++) { _plIr({ vista: 'tel', piso: p, hitoSel: 'cap_sanitarias' }); await esperar(20); teclear('P' + String(p).padStart(2, '0') + 'AA1', '3.01', 100, true); }
+  for (let p = 0; p <= 15; p++) { _plIr({ vista: 'tel', piso: p, hitoSel: 'cap_sanitarias' }); await esperar(20); teclear('P' + String(p).padStart(2, '0') + (p ? 'AA1' : 'APB1'), '3.01', 100, true); }
   tap($('#pl-rev')); await esperar(120); if ($('#pl-rr')) tap($('#pl-rr')); tap($('#pl-rgua')); await esperar(1500); cerrarPlanilla(); await esperar(300);
-  // ── I1 · «Informes» con 64 de la planilla: se abre rápido, cuenta 64 pendientes y cada tarjeta dice piso y apartamento ──
+  // ── I1 · «Informes» con 62 de la planilla: se abre rápido, cuenta 62 pendientes y cada tarjeta dice piso y apartamento ──
   const t1 = performance.now(); if (typeof openSavedList === 'function') openSavedList(); else renderSavedList(); await esperar(50); const ms1 = performance.now() - t1;
   const tarjetas = [...document.querySelectorAll('#savedListContent .saved-item')];
-  ok('I1 · «Informes» con 64: se pinta en menos de 1 s, 64 tarjetas y cada una dice su piso y apartamento', tarjetas.length === 64 && ms1 < 1000 && tarjetas.every(t => /(Piso \d\d|Planta Baja) · Apto: [AB][12]/.test(t.textContent)), tarjetas.length + ' · ' + Math.round(ms1) + ' ms');
+  ok('I1 · «Informes» con 62: se pinta en menos de 1 s, 62 tarjetas y cada una dice su piso y apartamento', tarjetas.length === 62 && ms1 < 1000 && tarjetas.every(t => /(Piso \d\d|Planta Baja) · Apto: (PB|[AB])[12]/.test(t.textContent)), tarjetas.length + ' · ' + Math.round(ms1) + ' ms');
   // ── I2 · «Quitar copias» no toma por copias a los de la planilla (mismo contenido con «Lo mismo», número propio) ──
   Q.dialogos.length = 0; quitarCopias189(); await esperar(200);
-  ok('I2 · «Quitar copias» no quita ninguno de los 64 (cada uno tiene su número y su apartamento)', getSavedReports().length === 64, getSavedReports().length + ' · ' + Q.dialogos.join(' | ').slice(0, 120));
+  ok('I2 · «Quitar copias» no quita ninguno de los 62 (cada uno tiene su número y su apartamento)', getSavedReports().length === 62, getSavedReports().length + ' · ' + Q.dialogos.join(' | ').slice(0, 120));
   // ── I3 · «Enviar todos» con un olvidado (guardado hace 10 días) y uno incompleto (sin apartamento) ──
   const base = getSavedReports()[0];
   const olvidado = Object.assign(JSON.parse(JSON.stringify(base)), { id: 'draft_' + DIEZ.getTime(), nro: base.nro.replace(/-P\d\dA[AB][12]-/, '-P01AB2-').replace(/-\d{6}-/, '-' + HOY.slice(2).replace(/-/g, '') + '-'), piso: 'Piso 01', apto: 'B2', enviado: false });
@@ -44,11 +44,11 @@ if (pagina === 'obra') {
   await enviarPendientes(); await hasta(() => !_tandaEnCurso, 200000); await esperar(500);
   const env = (await Q.envios()).filter(e => /EZ-T16-/.test(e.numero || ''));
   const fin = Q.dialogos.join(' | ');
-  ok('I3 · Salen los de la planilla (63, sin el que se reemplazó por el olvidado); el olvidado y el incompleto no, y el aviso dice por qué', env.length === 63 && !env.some(e => e.numero === olvidado.nro) && /revisar si todavía va/.test(fin) && /apartamento/.test(fin), env.length + ' de ' + n3 + ' · ' + fin.replace(/\s+/g, ' ').slice(0, 200));
-  // ── I4 · Después: en «Informes» los 63 con ✅, quedan 2 pendientes con su marca ──
+  ok('I3 · Salen los de la planilla (61, sin el que se reemplazó por el olvidado); el olvidado y el incompleto no, y el aviso dice por qué', env.length === 61 && !env.some(e => e.numero === olvidado.nro) && /revisar si todavía va/.test(fin) && /apartamento/.test(fin), env.length + ' de ' + n3 + ' · ' + fin.replace(/\s+/g, ' ').slice(0, 200));
+  // ── I4 · Después: en «Informes» los 61 con ✅, quedan 2 pendientes con su marca ──
   renderSavedList(); await esperar(100);
   const pend = getSavedReports().filter(b => !b.enviado);
-  ok('I4 · Quedan 2 pendientes (el olvidado con 🕰️ y el incompleto) y 63 enviados', pend.length === 2 && getSavedReports().filter(b => b.enviado).length === 63 && /🕰️ Olvidado/.test(document.getElementById('savedListContent').textContent), pend.map(b => b.nro).join(', '));
+  ok('I4 · Quedan 2 pendientes (el olvidado con 🕰️ y el incompleto) y 61 enviados', pend.length === 2 && getSavedReports().filter(b => b.enviado).length === 61 && /🕰️ Olvidado/.test(document.getElementById('savedListContent').textContent), pend.map(b => b.nro).join(', '));
   ok('I9 · Obra: ningún error en la consola en toda la tanda', !errores.length, errores.slice(0, 3).join(' | '));
   if (typeof closeSavedList === 'function') closeSavedList();
   localStorage.setItem('garmel_reports_list', '[]'); Object.keys(localStorage).filter(k => /^garmel_planilla_/.test(k)).forEach(k => localStorage.removeItem(k)); nuevoFormulario();

@@ -156,7 +156,7 @@ if (typeof getFormData === 'function' && typeof getSavedReports === 'function' &
   };
   const _deApto192 = function(b){ return b && (b.ambito || 'apartamento') !== 'torre' && b.vista !== 'estructura'; };
   window._aptoMal192 = function(b){ if (!_deApto192(b)) return null; const r = _revisarApto192(b.apto, _aptosDe192(b)); return r && r.mal ? r : null; };
-  const _textoApto192 = function(b, r){ return 'el apartamento «' + b.apto + '» no es de la lista: en la ' + b.torre + ' son ' + r.lista.join(', '); };
+  const _textoApto192 = function(b, r){ return 'el apartamento «' + b.apto + '» no es de la lista: en la ' + (typeof _esPlantaBaja === 'function' && _esPlantaBaja(b.piso) ? 'planta baja de la ' : '') + b.torre + ' son ' + r.lista.join(', '); };
   const _ponerAptoEnPantalla192 = function(v){
     const el = document.getElementById('apto'); if (!el || el.value === v) return;
     el.value = v; if (typeof _aplicarListaApto === 'function') _aplicarListaApto(); if (typeof updateDocInfo === 'function') updateDocInfo();

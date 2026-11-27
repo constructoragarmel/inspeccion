@@ -311,7 +311,7 @@ header .nro-hint{font-size:12px;opacity:.85;margin-top:3px}
     <button type="button" class="hbtn hbtn-saved-list" onclick="abrirInformes()" title="Los informes que hay en este teléfono, enviados y sin enviar">📁 <span>Informes</span><b id="cnt"></b></button>
     <button type="button" class="hbtn hbtn-send" onclick="enviar()" title="Manda a Drive todos los pendientes. Hasta entonces viven solo aquí">📤 <span>Enviar</span><b id="cnt-pend"></b></button>
     <button type="button" class="hbtn hbtn-mas" id="btn-mas" onclick="toggleMasAcciones()" title="Resto de las acciones">⋯ <span>Más</span></button>
-    <span class="pie" id="pie">● <span id="conexion">en línea</span> · v215</span>
+    <span class="pie" id="pie">● <span id="conexion">en línea</span> · v216</span>
     <div class="hdr-sec" id="fila-mas">
       <button type="button" class="hbtn hbtn-pdf" onclick="vistaPrevia()" title="Muestra el informe como saldrá en el PDF, sin enviarlo">🖨️ <span>PDF</span></button>
       <button type="button" class="hbtn hbtn-save" onclick="guardar(true)" title="Guarda en este teléfono. Se guarda solo a los 2 segundos y cada 30">💾 <span>Guardar</span></button>
@@ -3627,7 +3627,7 @@ if (typeof getFormData === 'function' && typeof getSavedReports === 'function' &
   };
   const _deApto192 = function(b){ return b && (b.ambito || 'apartamento') !== 'torre' && b.vista !== 'estructura'; };
   window._aptoMal192 = function(b){ if (!_deApto192(b)) return null; const r = _revisarApto192(b.apto, _aptosDe192(b)); return r && r.mal ? r : null; };
-  const _textoApto192 = function(b, r){ return 'el apartamento «' + b.apto + '» no es de la lista: en la ' + b.torre + ' son ' + r.lista.join(', '); };
+  const _textoApto192 = function(b, r){ return 'el apartamento «' + b.apto + '» no es de la lista: en la ' + (typeof _esPlantaBaja === 'function' && _esPlantaBaja(b.piso) ? 'planta baja de la ' : '') + b.torre + ' son ' + r.lista.join(', '); };
   const _ponerAptoEnPantalla192 = function(v){
     const el = document.getElementById('apto'); if (!el || el.value === v) return;
     el.value = v; if (typeof _aplicarListaApto === 'function') _aplicarListaApto(); if (typeof updateDocInfo === 'function') updateDocInfo();

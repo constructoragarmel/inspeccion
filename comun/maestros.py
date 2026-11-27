@@ -332,8 +332,13 @@ INSPECTORES_SHA_JS = """const INSPECTORES_SHA = [
 # 2-nov-2026): diez por piso, una letra por apartamento (A a J; la A es «Lateral 1» y la J «Lateral 2») y el número del piso con
 # dos cifras: en el piso 7, A07 a J07. La lista cambia con el piso: `{ letras, conPiso }` y _listaAptosDelPiso. En la planta baja
 # no hay lista (la matriz va del 01 al 12). Los informes viejos de la T-04 traen «C7»: la planilla y «Enviar todos» los leen como C07.
-APARTAMENTOS_JS = """const APARTAMENTOS_POR_SECTOR = {
-  EZ: ['A1', 'A2', 'B1', 'B2']    // Ezequiel Zamora, Planificación 13-oct-2026
+# Planta baja de Ezequiel Zamora (ADR-0060 de Garmel; Diego Orta, 26 y 27-nov-2026): por una directriz nueva, dos apartamentos,
+# PB1 y PB2 (más dos locales, que no van en la lista), en todas las torres menos la T-17, la T-18 y la T-19, que no tienen. Solo
+# Ezequiel Zamora. `{ tipo, pb }`: la lista del piso tipo en los pisos y la de la planta baja en «Planta Baja». Los informes de PB
+# que ya traen A1–B2 se abren con el campo libre, no se tocan.
+APARTAMENTOS_JS = """const _EZ_TIPO = ['A1', 'A2', 'B1', 'B2'];   // Ezequiel Zamora, Planificación 13-oct-2026
+const APARTAMENTOS_POR_SECTOR = {
+  EZ: { tipo: _EZ_TIPO, pb: ['PB1', 'PB2'] }   // planta baja: ADR-0060, 26-nov-2026
 };
 const APARTAMENTOS_POR_TORRE = {
   'SB|J-09': ['E11', 'E12', 'D11', 'D12', 'A1', 'A2', 'C1', 'C2'],   // Simón Bolívar, Planificación 13-oct-2026
@@ -341,11 +346,16 @@ const APARTAMENTOS_POR_TORRE = {
   'SB|J-11': ['E21', 'E22', 'D21', 'D22', 'B1', 'B2', 'F1', 'F2'],
   'SB|J-12': ['E21', 'E22', 'D21', 'D22', 'B1', 'B2', 'F1', 'F2'],
   'SR|T-04': { letras: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'], conPiso: true },   // Simón Rodríguez, letra + piso (2-nov-2026)
-  'SR|T-43': { letras: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'], conPiso: true }
+  'SR|T-43': { letras: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'], conPiso: true },
+  'EZ|T-17': { tipo: _EZ_TIPO, pb: [] },   // sin apartamentos en planta baja (ADR-0060)
+  'EZ|T-18': { tipo: _EZ_TIPO, pb: [] },
+  'EZ|T-19': { tipo: _EZ_TIPO, pb: [] }
 };
 // La lista concreta de un piso: la de siempre, o letra + piso con dos cifras donde la torre va así. Sin piso (o en PB), ninguna.
+function _esPlantaBaja(piso){ return /planta\\s*baja|^PB$|^P?0+$|^piso\\s*0+$/i.test(String(piso == null ? '' : piso).trim()); }
 function _listaAptosDelPiso(def, piso){
   if (!def || Array.isArray(def)) return def || null;
+  if (def.tipo) return _esPlantaBaja(piso) ? def.pb.slice() : def.tipo.slice();   // sin piso elegido, la del piso tipo
   const p = parseInt(String(piso == null ? '' : piso).replace(/\D/g, ''), 10);
   if (!(p > 0)) return null;
   return def.letras.map(function(l){ return l + String(p).padStart(2, '0'); });

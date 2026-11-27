@@ -27,26 +27,26 @@ await cabecera('T-09'); await abrir();
 const t7 = performance.now();
 for (let p = 0; p <= 15; p++) {
   _plIr({ vista: 'tel', piso: p, hitoSel: 'cap_sanitarias' }); await esperar(30);
-  const k = 'P' + String(p).padStart(2, '0') + 'AA1';
+  const k = 'P' + String(p).padStart(2, '0') + (p ? 'AA1' : 'APB1');   // la planta baja tiene PB1 y PB2 (ADR-0060)
   teclear(k, '3.01', 100, true); teclear(k, '3.02', 75, true);
   tap($('#planilla .pl-chips [data-h="cap_electricas"]')); await esperar(20);
   teclear(k, '3.07', 50, true);
 }
 const ms7 = Math.round(performance.now() - t7);
 const llenos = Object.keys(E().est.N).length;
-ok('R7 · 16 niveles × 4 apartamentos × 3 subpartidas con «Lo mismo…»: 64 apartamentos cambiados, en menos de 6 s de máquina', llenos === 64 && ms7 < 6000 && N('P00AB2', '3.07') === 50 && N('P15AA1', '3.01') === 100, llenos + ' · ' + ms7 + ' ms');
+ok('R7 · 15 pisos × 4 apartamentos + PB1 y PB2, 3 subpartidas con «Lo mismo…»: 62 apartamentos cambiados, en menos de 6 s de máquina', llenos === 62 && ms7 < 6000 && N('P00APB2', '3.07') === 50 && N('P15AA1', '3.01') === 100, llenos + ' · ' + ms7 + ' ms');
 tap($('#pl-rev')); await esperar(120);
 const rev = $('#pl-sheet').textContent;
-ok('R7b · «Revisar y guardar» dice que salen 64 informes', /64 informes/.test(rev), rev.replace(/\s+/g, ' ').slice(0, 160));
+ok('R7b · «Revisar y guardar» dice que salen 62 informes', /62 informes/.test(rev), rev.replace(/\s+/g, ' ').slice(0, 160));
 if ($('#pl-rr')) tap($('#pl-rr')); tap($('#pl-rgua')); await esperar(1500);
 const inf = getSavedReports().filter(b => /EZ-T09-/.test(b.nro || ''));
-ok('R7c · Salen 64 informes con números distintos, de P00 a P15', inf.length === 64 && new Set(inf.map(b => b.nro)).size === 64 && inf.some(b => /-P00AA1-/.test(b.nro)) && inf.some(b => /-P15AB2-/.test(b.nro)), inf.length + ' informes');
+ok('R7c · Salen 62 informes con números distintos, de P00 a P15', inf.length === 62 && new Set(inf.map(b => b.nro)).size === 62 && inf.some(b => /-P00APB1-/.test(b.nro)) && inf.some(b => /-P15AB2-/.test(b.nro)), inf.length + ' informes');
 cerrarPlanilla(); await esperar(200);
 // ── R8 · Un informe de planta baja abierto en el formulario ──
-const iPB = getSavedReports().findIndex(b => /EZ-T09-P00AB1-/.test(b.nro || ''));
+const iPB = getSavedReports().findIndex(b => /EZ-T09-P00APB2-/.test(b.nro || ''));
 loadDraftData(iPB); await esperar(1200);
 const pisoPB = document.getElementById('piso').value, nroPB = document.getElementById('nro-display').textContent;
-ok('R8 · El de planta baja se abre con piso «Planta Baja», apto B1 y su número P00AB1', /planta baja/i.test(pisoPB) && /P00AB1/.test(nroPB) && /B1/.test(document.getElementById('apto').value), pisoPB + ' · ' + nroPB);
+ok('R8 · El de planta baja se abre con piso «Planta Baja», apto PB2 y su número P00APB2', /planta baja/i.test(pisoPB) && /P00APB2/.test(nroPB) && /PB2/.test(document.getElementById('apto').value), pisoPB + ' · ' + nroPB);
 // ── R9 · Corregir uno en el formulario: P07 A2, la 3.01 de 100 a 50; la planilla lo ve ──
 const i9 = getSavedReports().findIndex(b => /EZ-T09-P07AA2-/.test(b.nro || ''));
 loadDraftData(i9); await esperar(1200);
@@ -55,13 +55,13 @@ pm.value = '50'; pm.dispatchEvent(new Event('input', { bubbles: true })); pm.dis
 await cabecera('T-09'); await abrir();
 ok('R9 · Al reabrir la planilla, P07 A2 muestra 50 (lo corregido en el formulario) y no hay cambios pendientes', E().P.prev.P07AA2 && E().P.prev.P07AA2.pcts['3.01'] === 50 && !Object.keys(E().est.N).length, JSON.stringify(E().P.prev.P07AA2 && E().P.prev.P07AA2.pcts) + ' · ' + E().P.origenPrev);
 cerrarPlanilla(); await esperar(200);
-// ── R10 · Mandar los 64 de una vez (con 0,2 s por informe en el relevo) ──
+// ── R10 · Mandar los 62 de una vez (con 0,2 s por informe en el relevo) ──
 await Q.relevo({ colgar: 0.2 });
 const t10 = Date.now(); Q.dialogos.length = 0; await enviarPendientes(); await hasta(() => !_tandaEnCurso, 300000); await esperar(500);
 await Q.relevo({ colgar: 0 });
 const env = (await Q.envios()).filter(e => /EZ-T09-/.test(e.numero || '')).map(e => e.numero);
-ok('R10 · Los 64 llegan una vez cada uno y nada queda pendiente', env.length === 64 && new Set(env).size === 64 && !getSavedReports().some(b => !b.enviado), env.length + ' en ' + Math.round((Date.now() - t10) / 1000) + ' s · ' + Q.dialogos.slice(-1)[0]);
-ok('R10b · El aviso final dice «Enviados: 64» y «Con problemas: 0»', /Enviados: 64/.test(Q.dialogos.join(' ')) && /Con problemas: 0/.test(Q.dialogos.join(' ')));
+ok('R10 · Los 62 llegan una vez cada uno y nada queda pendiente', env.length === 62 && new Set(env).size === 62 && !getSavedReports().some(b => !b.enviado), env.length + ' en ' + Math.round((Date.now() - t10) / 1000) + ' s · ' + Q.dialogos.slice(-1)[0]);
+ok('R10b · El aviso final dice «Enviados: 62» y «Con problemas: 0»', /Enviados: 62/.test(Q.dialogos.join(' ')) && /Con problemas: 0/.test(Q.dialogos.join(' ')));
 // ── R11 · El mismo día, otra pasada por la torre: lo enviado se ve gris y volver a cambiar uno avisa que ya salió hoy ──
 await cabecera('T-09'); await abrir();
 _plIr({ vista: 'tel', piso: 3, hitoSel: 'cap_sanitarias' }); await esperar(80);

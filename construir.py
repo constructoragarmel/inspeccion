@@ -9883,6 +9883,15 @@ s = sustituir(s,
 LUGAR_ENVIADO_JS = open(os.path.join(RAIZ, "comun", "lugar_enviado.js"), encoding="utf-8").read()
 s = sustituir(s, "function toggleP(id){", LUGAR_ENVIADO_JS + "\nfunction toggleP(id){", "204· un informe enviado no se muda de torre")
 
+# ── 216. La planta baja de Ezequiel Zamora tiene su propia lista (27-nov-2026, ADR-0060 de Garmel) ─────────────────────────
+# El formulario ofrecía en «Planta Baja» la lista del piso tipo (A1, A2, B1, B2) y salían informes de cuatro apartamentos donde hay
+# dos. Ahora la lista sale de comun/maestros.py, `{ tipo, pb }`: PB1 y PB2 en la planta baja, y ninguno en la T-17 a la T-19. Donde
+# la lista de la planta baja está vacía, el desplegable lo dice en vez de quedar en «Seleccione».
+s = sustituir(s,
+ "    sel.innerHTML = '<option value=\"\">\u2014 Seleccione apto \u2014</option>' + lista.map(",
+ "    sel.innerHTML = '<option value=\"\">' + (lista.length ? '\u2014 Seleccione apto \u2014' : '\u2014 Sin apartamentos en PB \u2014') + '</option>' + lista.map(",
+ "216\u00b7 la planta baja sin apartamentos lo dice")
+
 open(SALIDA, "w", encoding="utf-8").write(s)
 
 print("✓ inspeccion.html construido — %d KB" % (os.path.getsize(SALIDA) // 1024))
