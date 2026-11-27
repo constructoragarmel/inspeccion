@@ -10,9 +10,11 @@ const sel = (id, v) => { const e = document.getElementById(id); e.value = v; e.d
 const M = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const dm = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '-' + M[+m[2] - 1] : '?'; };   // el relevo falso contesta fechas fijas
 const ops = [...$('#quien').options].map(o => o.textContent);
-ok('1 · Eduardo Rivero al final de «Quién valida» como «Eduardo Rivero · Urbanismo»; Diego y Miguel siguen antes',
-   COORDINADORES[COORDINADORES.length - 1].n === 'Eduardo Rivero (CIV-169.435)' && COORDINADORES[COORDINADORES.length - 1].a === 'Urbanismo' &&
-   ops[ops.length - 1] === 'Eduardo Rivero · Urbanismo' && ops[ops.length - 2] === 'Miguel E. Ávila · Planificación', ops.slice(-3).join(' | '));
+// Desde la v182 (21-oct, ADR-0050) la inspección de SHA va después de los coordinadores: Eduardo es el último de ellos, no de la lista.
+const iEd = ops.indexOf('Eduardo Rivero · Urbanismo');
+ok('1 · Eduardo Rivero al final de los coordinadores de «Quién valida» como «Eduardo Rivero · Urbanismo»; Diego y Miguel siguen antes, y después solo la inspección de SHA',
+   COORDINADORES.some(c => c.n === 'Eduardo Rivero (CIV-169.435)' && c.a === 'Urbanismo') &&
+   iEd > 0 && ops[iEd - 1] === 'Miguel E. Ávila · Planificación' && ops.slice(iEd + 1).every(o => / · Inspección de SHA$/.test(o)), ops.slice(iEd - 1, iEd + 2).join(' | '));
 sel('tipo', 'urbanismo'); sel('sector', 'EZ'); await hasta(() => [...$('#torre').options].some(o => o.value === 'M-6'), 8000); sel('torre', 'M-6');
 sel('quien', 'Eduardo Rivero (CIV-169.435)'); Q.escribir($('#desde'), '2026-10-08'); Q.escribir($('#hasta'), '2026-10-14');
 await generar(); await hasta(() => !$('#resultado').hidden, 8000); await esperar(200);
