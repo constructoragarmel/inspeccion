@@ -1572,10 +1572,10 @@ function _pintarConexion(){
   const el = document.getElementById('estado-conexion');
   if(!el) return;
   if(navigator.onLine){
-    el.textContent = '● en línea · v216';
+    el.textContent = '● en línea · v217';
     el.style.color = '#e8f5e9';
   } else {
-    el.textContent = '● sin señal · v216 — el informe queda guardado aquí';
+    el.textContent = '● sin señal · v217 — el informe queda guardado aquí';
     el.style.color = '#ffe9c7';
   }
 }
@@ -2366,6 +2366,9 @@ const APARTAMENTOS_POR_TORRE = {
   'SB|J-12': ['E21', 'E22', 'D21', 'D22', 'B1', 'B2', 'F1', 'F2'],
   'SR|T-04': { letras: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'], conPiso: true },   // Simón Rodríguez, letra + piso (2-nov-2026)
   'SR|T-43': { letras: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'], conPiso: true },
+  'SB|D-08': { letras: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], conPiso: true, pisoPrimero: true },   // señalética del ministerio: 1A a 1H (16-dic-2026)
+  'SB|J-07': { letras: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], conPiso: true, pisoPrimero: true },
+  'SB|J-08': { letras: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], conPiso: true, pisoPrimero: true },
   'EZ|T-17': { tipo: _EZ_TIPO, pb: [] },   // sin apartamentos en planta baja (ADR-0060)
   'EZ|T-18': { tipo: _EZ_TIPO, pb: [] },
   'EZ|T-19': { tipo: _EZ_TIPO, pb: [] }
@@ -2377,7 +2380,7 @@ function _listaAptosDelPiso(def, piso){
   if (def.tipo) return _esPlantaBaja(piso) ? def.pb.slice() : def.tipo.slice();   // sin piso elegido, la del piso tipo
   const p = parseInt(String(piso == null ? '' : piso).replace(/\D/g, ''), 10);
   if (!(p > 0)) return null;
-  return def.letras.map(function(l){ return l + String(p).padStart(2, '0'); });
+  return def.letras.map(function(l){ return def.pisoPrimero ? String(p) + l : l + String(p).padStart(2, '0'); });
 }
 function _aptosDeSector(){ const z = getSectorActual(), t = (document.getElementById('torre') || {}).value || '';
   if (typeof APARTAMENTOS_POR_TORRE !== 'undefined' && APARTAMENTOS_POR_TORRE[z + '|' + t]) return APARTAMENTOS_POR_TORRE[z + '|' + t];
@@ -2388,8 +2391,8 @@ _aptosDeSector = function(piso){ const def = _aptosDeSectorBase202();
 // Al cambiar de piso, el mismo apartamento en el piso nuevo: G03 pasa a G07 (si no, quedaría como texto libre del otro piso).
 document.addEventListener('change', function(e){ if (!e.target || e.target.id !== 'piso') return;
   const def = _aptosDeSectorBase202(), inp = document.getElementById('apto');
-  if (def && def.conPiso && inp) { const m = /^([A-Z])\d{2}$/.exec(String(inp.value || '').trim().toUpperCase()), l = _listaAptosDelPiso(def, e.target.value);
-    if (m) { const nuevo = l && l.find(function(x){ return x.charAt(0) === m[1]; }); inp.value = nuevo || ''; } }
+  if (def && def.conPiso && inp) { const m = /^(?:([A-Z])\d{2}|\d+([A-Z]))$/.exec(String(inp.value || '').trim().toUpperCase()), l = _listaAptosDelPiso(def, e.target.value);
+    if (m) { const letra = m[1] || m[2], nuevo = l && l.find(function(x){ return x.replace(/\d/g, '') === letra; }); inp.value = nuevo || ''; } }
   _aplicarListaApto(); if (typeof updateDocInfo === 'function') updateDocInfo(); });
 function _aplicarListaApto(){
   const inp = document.getElementById('apto'), sel = document.getElementById('apto-sel');
@@ -4392,7 +4395,8 @@ function _conTitulo195(v){
       const p = +m[1], l = listaDe(p); if (!l) return;
       // Por el apartamento o, si no casa, por el nombre de la clave: un «C7» que «Enviar todos» corrigió a C07 llega con apto
       // C07 pero con el número (y la clave) de antes, P07AC7.
-      const sc = function(x){ return String(x).replace(/^([A-Z]+)0+(?=\d)/, '$1'); };
+      // v217: y el «A01» de antes es el «1A» de la señalética donde la lista va piso + letra (J-07, J-08 y D-08 de Simón Bolívar).
+      const sc = function(x){ x = String(x); const n = /^0*(\d+)([A-Z])$/.exec(x); if (n) return n[2] + n[1]; return x.replace(/^([A-Z]+)0+(?=\d)/, '$1'); };
       const casa = function(x){ const v = String(x || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (l.indexOf(v) >= 0) return v;
         const ig = l.filter(function(y){ return sc(y) === sc(v); }); return ig.length === 1 ? ig[0] : null; };
       const nombre = casa(P.prev[k].apto) || casa(m[2]); if (!nombre) return;
@@ -8353,7 +8357,8 @@ function _revisarApto192(apto, lista){
   const limpio = v.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, '');
   if (lista.indexOf(limpio) >= 0) return { normal: limpio };
   // «C7» donde la lista dice «C07» (T-04, letra + piso con dos cifras): el mismo, con o sin ceros a la izquierda.
-  const sinCeros = function(x){ return String(x).replace(/^([A-Z]+)0+(?=\d)/, '$1'); };
+  // v217: «A01» donde la lista dice «1A» (piso + letra, la señalética de la J-07, J-08 y D-08): el mismo apartamento.
+  const sinCeros = function(x){ x = String(x); const n = /^0*(\d+)([A-Z])$/.exec(x); if (n) return n[2] + n[1]; return x.replace(/^([A-Z]+)0+(?=\d)/, '$1'); };
   const igual = lista.filter(function(x){ return sinCeros(x) === sinCeros(limpio); });
   if (igual.length === 1) return { normal: igual[0] };
   if (/^[A-Z0-9]+$/.test(v) && lista.map(_formaApto192).indexOf(_formaApto192(v)) >= 0) return null;
