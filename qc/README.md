@@ -1401,3 +1401,15 @@ lo viejo. El padrón sigue en 31. `e39` en verde en los cuatro formularios y 6/6
 `e30` y `t26` siguen en verde. `e28` no corre en esta computadora: le falta `reales/EZ-T16-torre-261021.json`, que sale del
 Drive con `reales.py` (no tiene que ver con el padrón). El PDF del relevo tampoco le pone «Ing.» a ella hasta su próximo
 despliegue.
+
+## 16-dic-2026 · J-07, J-08 y D-08 como la señalética: `t142` (v217)
+
+La inspectora de esas torres de Simón Bolívar trabaja con la señalética del ministerio (1A a 1H en el piso 1) y la app no tenía
+lista: la planilla arrancaba vacía. Ahora `{ letras: A–H, conPiso, pisoPrimero }` en `comun/maestros.py` (ADR-0061 de Garmel);
+«A01», como dicen los informes de antes, es el mismo 1A en la revisión antes de enviar, en la planilla y en el relevo (r102).
+`t142` 9/9 a 375×812. `e14` y `t82` usaban la J-07, la J-08 y la D-08 como «torre sin lista»: pasaron a la T-07, la T-12 y la
+T-13; `e17` ahora comprueba con el historial real de la D-08 que los A07 caen en el 7A. En verde con la página recién cargada:
+`e8`–`e9`, `e11`, `e12`, `e14`–`e20`, `e22`–`e24`, `e26`, `e27`, `e34`, `e40`, `t30`, `t82`, `t87`, `t92`, `t112`, `t123`,
+`t124`, `t138`, `t139`. **Desactualizadas desde la v216, no por este cambio:** `e10` (QC17a), `e13` (E13-1) y `e21` (N8)
+esperan 4 apartamentos en la PB de Ezequiel Zamora y son 2 (PB1 y PB2); `t114` (8) depende de la fecha simulada de octubre.
+Corridas en tanda, una deja la página sucia para las siguientes: correr cada una con la página recién cargada.

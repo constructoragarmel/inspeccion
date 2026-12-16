@@ -9892,6 +9892,16 @@ s = sustituir(s,
  "    sel.innerHTML = '<option value=\"\">' + (lista.length ? '\u2014 Seleccione apto \u2014' : '\u2014 Sin apartamentos en PB \u2014') + '</option>' + lista.map(",
  "216\u00b7 la planta baja sin apartamentos lo dice")
 
+# ── 217. J-07, J-08 y D-08 como la señalética: piso + letra (16-dic-2026) ─────────────────────────────────────────────────
+# La inspectora de esas torres trabaja con la señalética del ministerio: 1A a 1H en el piso 1 (comun/maestros.py, `pisoPrimero`).
+# Al cambiar de piso, el mismo apartamento en el piso nuevo también cuando el nombre va piso + letra: 3C pasa a 7C.
+s = sustituir(s,
+ "const m = /^([A-Z])\\d{2}$/.exec(String(inp.value || '').trim().toUpperCase()), l = _listaAptosDelPiso(def, e.target.value);\n"
+ "    if (m) { const nuevo = l && l.find(function(x){ return x.charAt(0) === m[1]; }); inp.value = nuevo || ''; } }\n",
+ "const m = /^(?:([A-Z])\\d{2}|\\d+([A-Z]))$/.exec(String(inp.value || '').trim().toUpperCase()), l = _listaAptosDelPiso(def, e.target.value);\n"
+ "    if (m) { const letra = m[1] || m[2], nuevo = l && l.find(function(x){ return x.replace(/\\d/g, '') === letra; }); inp.value = nuevo || ''; } }\n",
+ "217· al cambiar de piso, piso + letra sigue en su letra")
+
 open(SALIDA, "w", encoding="utf-8").write(s)
 
 print("✓ inspeccion.html construido — %d KB" % (os.path.getsize(SALIDA) // 1024))

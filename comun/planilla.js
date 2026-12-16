@@ -200,7 +200,8 @@
       const p = +m[1], l = listaDe(p); if (!l) return;
       // Por el apartamento o, si no casa, por el nombre de la clave: un «C7» que «Enviar todos» corrigió a C07 llega con apto
       // C07 pero con el número (y la clave) de antes, P07AC7.
-      const sc = function(x){ return String(x).replace(/^([A-Z]+)0+(?=\d)/, '$1'); };
+      // v217: y el «A01» de antes es el «1A» de la señalética donde la lista va piso + letra (J-07, J-08 y D-08 de Simón Bolívar).
+      const sc = function(x){ x = String(x); const n = /^0*(\d+)([A-Z])$/.exec(x); if (n) return n[2] + n[1]; return x.replace(/^([A-Z]+)0+(?=\d)/, '$1'); };
       const casa = function(x){ const v = String(x || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (l.indexOf(v) >= 0) return v;
         const ig = l.filter(function(y){ return sc(y) === sc(v); }); return ig.length === 1 ? ig[0] : null; };
       const nombre = casa(P.prev[k].apto) || casa(m[2]); if (!nombre) return;

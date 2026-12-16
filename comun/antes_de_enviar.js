@@ -95,7 +95,8 @@ function _revisarApto192(apto, lista){
   const limpio = v.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, '');
   if (lista.indexOf(limpio) >= 0) return { normal: limpio };
   // «C7» donde la lista dice «C07» (T-04, letra + piso con dos cifras): el mismo, con o sin ceros a la izquierda.
-  const sinCeros = function(x){ return String(x).replace(/^([A-Z]+)0+(?=\d)/, '$1'); };
+  // v217: «A01» donde la lista dice «1A» (piso + letra, la señalética de la J-07, J-08 y D-08): el mismo apartamento.
+  const sinCeros = function(x){ x = String(x); const n = /^0*(\d+)([A-Z])$/.exec(x); if (n) return n[2] + n[1]; return x.replace(/^([A-Z]+)0+(?=\d)/, '$1'); };
   const igual = lista.filter(function(x){ return sinCeros(x) === sinCeros(limpio); });
   if (igual.length === 1) return { normal: igual[0] };
   if (/^[A-Z0-9]+$/.test(v) && lista.map(_formaApto192).indexOf(_formaApto192(v)) >= 0) return null;

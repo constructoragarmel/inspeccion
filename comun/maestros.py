@@ -336,6 +336,11 @@ INSPECTORES_SHA_JS = """const INSPECTORES_SHA = [
 # PB1 y PB2 (más dos locales, que no van en la lista), en todas las torres menos la T-17, la T-18 y la T-19, que no tienen. Solo
 # Ezequiel Zamora. `{ tipo, pb }`: la lista del piso tipo en los pisos y la de la planta baja en «Planta Baja». Los informes de PB
 # que ya traen A1–B2 se abren con el campo libre, no se tocan.
+# J-07, J-08 y D-08 de Simón Bolívar (16-dic-2026, por la inspectora del sector vía Diego Orta y Stephanie): como la señalética
+# del ministerio, el número del piso y la letra, A a H: en el piso 1, 1A a 1H; en el 10, 10A a 10H (SUPUESTO: sin cero a la
+# izquierda; se pidió la foto de la puerta para confirmarlo). `pisoPrimero`. Los informes de antes traen «A01» (letra + piso):
+# la revisión antes de enviar, la planilla y el relevo (r102) los leen como el mismo apartamento. J-09 a J-12 siguen con la
+# nomenclatura del plano (E11, D12…) hasta que Planificación decida.
 APARTAMENTOS_JS = """const _EZ_TIPO = ['A1', 'A2', 'B1', 'B2'];   // Ezequiel Zamora, Planificación 13-oct-2026
 const APARTAMENTOS_POR_SECTOR = {
   EZ: { tipo: _EZ_TIPO, pb: ['PB1', 'PB2'] }   // planta baja: ADR-0060, 26-nov-2026
@@ -347,6 +352,9 @@ const APARTAMENTOS_POR_TORRE = {
   'SB|J-12': ['E21', 'E22', 'D21', 'D22', 'B1', 'B2', 'F1', 'F2'],
   'SR|T-04': { letras: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'], conPiso: true },   // Simón Rodríguez, letra + piso (2-nov-2026)
   'SR|T-43': { letras: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'], conPiso: true },
+  'SB|D-08': { letras: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], conPiso: true, pisoPrimero: true },   // señalética del ministerio: 1A a 1H (16-dic-2026)
+  'SB|J-07': { letras: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], conPiso: true, pisoPrimero: true },
+  'SB|J-08': { letras: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], conPiso: true, pisoPrimero: true },
   'EZ|T-17': { tipo: _EZ_TIPO, pb: [] },   // sin apartamentos en planta baja (ADR-0060)
   'EZ|T-18': { tipo: _EZ_TIPO, pb: [] },
   'EZ|T-19': { tipo: _EZ_TIPO, pb: [] }
@@ -358,6 +366,6 @@ function _listaAptosDelPiso(def, piso){
   if (def.tipo) return _esPlantaBaja(piso) ? def.pb.slice() : def.tipo.slice();   // sin piso elegido, la del piso tipo
   const p = parseInt(String(piso == null ? '' : piso).replace(/\D/g, ''), 10);
   if (!(p > 0)) return null;
-  return def.letras.map(function(l){ return l + String(p).padStart(2, '0'); });
+  return def.letras.map(function(l){ return def.pisoPrimero ? String(p) + l : l + String(p).padStart(2, '0'); });
 }"""
 
