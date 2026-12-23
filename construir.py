@@ -7700,7 +7700,8 @@ if LISTA_V2:
      "    if(pos >= 0) {\n      if(list[pos].enviado && !data.enviado){\n        data.enviado = list[pos].enviado;\n"
      "        // 153: si cambió algo de verdad desde que se envió, queda dicho en la lista.\n"
      "        if(list[pos].editadoTras) data.editadoTras = list[pos].editadoTras;\n"
-     "        else if(_huellaInforme(list[pos]) !== _huellaInforme(data)) data.editadoTras = new Date().toLocaleString();\n"
+     "        else if(_huellaInforme(list[pos]) !== _huellaInforme(data) || _fotoNueva218(data, list[pos])) data.editadoTras = new Date().toLocaleString();\n"
+     "        if(list[pos].fotosEnviadas) data.fotosEnviadas = list[pos].fotosEnviadas;\n"
      "      }",
      "153a· «editado después de enviarlo»")
     s = sustituir(s,
@@ -9283,19 +9284,31 @@ ENVIO_PACIENTE_JS = open(os.path.join(RAIZ, "comun", "envio_paciente.js"), encod
 s = sustituir(s, "async function enviarAlRelevo() {\n",
  ENVIO_PACIENTE_JS + "\n"
  "// 184: lo que pasa cuando el relevo contestó ok, o cuando contestó tarde y el informe ya estaba archivado.\n"
- "function _envioLogrado184(datos, clave, logEl, archivos, rescatado){\n"
+ "function _envioLogrado184(datos, clave, logEl, archivos, rescatado, fotos){\n"
  "  localStorage.setItem('garmel_clave_envio', clave);\n"
  "  refrescarEstadoClave();\n"
  "  // Sin esto el informe sigue contando como pendiente y «Enviar todos»\n"
  "  // lo manda otra vez: el relevo lo archivaría como -r2.\n"
- "  _marcarComoEnviado(datos.nro, datos.id);\n"
- "  delete _cortes[datos.nro];\n"
+ "  // 218: lo que se escribió o la foto que se agregó mientras viajaba no salió. Se guarda, se compara con lo que sí viajó y, si\n"
+ "  // cambió, queda «editado después de enviarlo» en vez de «enviado» a secas.\n"
+ "  const enviadas = (fotos || []).map(function(x){ return _huellaFoto(x.dato); });\n"
+ "  let cambio = false;\n"
+ "  try {\n"
+ "    const enPantalla = _idEnEdicion === datos.id;\n"
+ "    if (enPantalla) { saveDraft(true); _hayCambiosSinGuardar = false; }\n"
+ "    const ahora = enPantalla ? getFormData() : getSavedReports().find(function(x){ return x && x.id === datos.id; });\n"
+ "    cambio = !!ahora && (_huellaEnvio(ahora) !== _huellaEnvio(datos) ||\n"
+ "      (enPantalla && _fotosParaEnviar().some(function(x){ return enviadas.indexOf(_huellaFoto(x.dato)) < 0; })));\n"
+ "  } catch (e) { console.warn('218:', e); }\n"
+ "  _marcarComoEnviado(datos.nro, datos.id, cambio, enviadas);\n"
+ "  _envioListo(datos.nro);\n"
  "  if (typeof _oficinaTrasEnvio === 'function') _oficinaTrasEnvio();\n"
  "  logEl.textContent += rescatado\n"
  "    ? '✅ Ya estaba archivado en Drive › Inspección › ' + _rutaDrive() + ' (' + rescatado + ').\\n' +\n"
  "      'La respuesta tardó más que la espera, pero el informe llegó completo: no hace falta reenviarlo.'\n"
  "    : '✅ Archivado en Drive › Inspección › ' + _rutaDrive() + '\\n' + (archivos || []).join('\\n');\n"
- "  showToast('✅ Enviado. Quedó en Drive › ' + _rutaDrive(), 'ok');\n"
+ "  if (cambio) alert('✅ ' + datos.nro + ' se envió, pero lo que cambió mientras se enviaba NO alcanzó a salir.\\n\\nQuedó guardado en «Informes» como «Editado después de enviarlo»: tóquelo ahí con 🔁 Reenviar.');\n"
+ "  else showToast('✅ Enviado. Quedó en Drive › ' + _rutaDrive(), 'ok');\n"
  "  closeSend();\n"
  "}\n"
  "async function enviarAlRelevo() {\n",
@@ -9311,7 +9324,7 @@ s = sustituir(s,
  "  // esperando para siempre: al cumplirse el plazo se corta, pero antes de darlo por pendiente se pregunta al relevo.\n"
  "  const corte = new AbortController();\n"
  "  const reloj = setTimeout(function(){ corte.abort(); }, PLAZO_ENVIO_MS);\n"
- "  const _t0 = Date.now(), _base = logEl.textContent;\n"
+ "  const _t0 = Date.now(), _base = logEl.textContent, _huella218 = _huellaEnvio(datos, fotos);\n"
  "  const latido = setInterval(function(){\n"
  "    const seg = Math.round((Date.now() - _t0) / 1000);\n"
  "    btn.innerHTML = '⏳ Enviando… ' + seg + ' s';\n"
@@ -9320,10 +9333,11 @@ s = sustituir(s,
  "\n"
  "  try {\n"
  "    // 184: si el envío anterior de este mismo número se quedó sin respuesta, primero se mira si ya llegó.\n"
- "    if (_cortes[datos.nro]) {\n"
+ "    const _previo = _corteIgual(datos.nro, _huella218);\n"
+ "    if (_previo) {\n"
  "      logEl.textContent = _base + '⏳ El envío anterior quedó sin respuesta: comprobando si ya llegó…\\n';\n"
- "      const ya = await _yaArchivado(clave, datos.nro, getSectorActual(), getTorreActual(), undefined, _cortes[datos.nro], false);\n"
- "      if (ya) { clearInterval(latido); logEl.textContent = _base; _envioLogrado184(datos, clave, logEl, [], ya); return; }\n"
+ "      const ya = await _yaArchivado(clave, datos.nro, getSectorActual(), getTorreActual(), undefined, _previo.t, false);\n"
+ "      if (ya) { clearInterval(latido); logEl.textContent = _base; _envioLogrado184(datos, clave, logEl, [], ya, fotos); return; }\n"
  "    }\n",
  "184b· cinco minutos con contador, y mirar antes si el envío cortado ya llegó")
 s = sustituir(s,
@@ -9344,7 +9358,7 @@ s = sustituir(s,
  "    clearInterval(latido); logEl.textContent = _base;\n"
  "\n"
  "    if(res.ok){\n"
- "      _envioLogrado184(datos, clave, logEl, res.archivos, '');\n"
+ "      _envioLogrado184(datos, clave, logEl, res.archivos, '', fotos);\n"
  "    } else {\n",
  "184c· el relevo contestó: se quita el contador")
 s = sustituir(s,
@@ -9373,7 +9387,7 @@ s = sustituir(s,
  "      if (!rescatado) _cortes[datos.nro] = _t0;\n"
  "    }\n"
  "    if (rescatado) {\n"
- "      _envioLogrado184(datos, clave, logEl, [], rescatado);\n"
+ "      _envioLogrado184(datos, clave, logEl, [], rescatado, fotos);\n"
  "    } else {\n"
  "      logEl.textContent += seRindio\n"
  "        ? '⚠️ Pasaron ' + min + ' min sin respuesta y el informe todavía no aparece archivado.' +\n"
@@ -9697,9 +9711,11 @@ ANTES_DE_ENVIAR_JS = open(os.path.join(RAIZ, "comun", "antes_de_enviar.js"), enc
 # 193 · El teléfono no se duerme mientras envía (Diego Orta, 20-oct-2026): comun/pantalla_encendida.js, después del 192 para
 # envolver lo que él ya envolvió.
 PANTALLA_ENCENDIDA_JS = open(os.path.join(RAIZ, "comun", "pantalla_encendida.js"), encoding="utf-8").read()
+# 218 · Un solo envío a la vez aunque haya dos ventanas (23-dic-2026): comun/un_envio_a_la_vez.js, el último de todos.
+UN_ENVIO_JS = open(os.path.join(RAIZ, "comun", "un_envio_a_la_vez.js"), encoding="utf-8").read()
 s = sustituir(s,
  "if ('serviceWorker' in navigator) {\n  window.addEventListener('load', function(){\n    navigator.serviceWorker.register('sw.js')",
- ANTES_DE_ENVIAR_JS + "\n" + PANTALLA_ENCENDIDA_JS + "\nif ('serviceWorker' in navigator) {\n  window.addEventListener('load', function(){\n    navigator.serviceWorker.register('sw.js')",
+ ANTES_DE_ENVIAR_JS + "\n" + PANTALLA_ENCENDIDA_JS + "\n" + UN_ENVIO_JS + "\nif ('serviceWorker' in navigator) {\n  window.addEventListener('load', function(){\n    navigator.serviceWorker.register('sw.js')",
  "192· fecha que no es hoy, apartamento a medias y nada medido · 193· pantalla encendida al enviar")
 
 # ── 194. «Ver PDF» en el buscador de informes, sin traerlo al formulario (27-oct-2026) ───────────────────────────────
@@ -9844,7 +9860,7 @@ s = sustituir(s,
  "    }\n",
  "      rescatado = await _yaArchivado(clave, datos.nro, getSectorActual(), getTorreActual(), undefined, _t0, seRindio);\n"
  "    }\n"
- "    if (!rescatado) _cortes[datos.nro] = _t0;\n",
+ "    if (!rescatado) _anotarCorte(datos.nro, _t0, _huella218);\n",
  "201b· y si no aparece, se recuerda el corte")
 
 # ── 202. El apartamento como letra + piso en la T-04 y la T-43 (2-nov-2026) ──────────────────────────────────────────────
@@ -9901,6 +9917,44 @@ s = sustituir(s,
  "const m = /^(?:([A-Z])\\d{2}|\\d+([A-Z]))$/.exec(String(inp.value || '').trim().toUpperCase()), l = _listaAptosDelPiso(def, e.target.value);\n"
  "    if (m) { const letra = m[1] || m[2], nuevo = l && l.find(function(x){ return x.replace(/\\d/g, '') === letra; }); inp.value = nuevo || ''; } }\n",
  "217· al cambiar de piso, piso + letra sigue en su letra")
+
+# ── 218. «Guardado», «enviado» y «borrar» dicen la verdad (23-dic-2026) ─────────────────────────────────────────────────────
+# De la auditoría de diciembre. Lo del envío está en comun/envio_paciente.js, comun/robustez.js y comun/un_envio_a_la_vez.js; aquí,
+# lo que solo tiene obra. (a) Con la memoria del teléfono llena, el autoguardado ponía «💾 guardado 10:42» aunque no guardó.
+s = sustituir(s,
+ "    saveDraft(true);\n    // El autoguardado también avisa.",
+ "    if (!saveDraft(true)) { _pintarSinGuardar218(); return; }   // 218: sigue pendiente y lo vuelve a intentar\n    // El autoguardado también avisa.",
+ "218a· si no se guardó, no dice «guardado»")
+s = sustituir(s,
+ "function _pintarEstadoGuardado(cuando){\n",
+ "function _pintarSinGuardar218(){\n"
+ "  const el = document.getElementById('estado-guardado'); if (!el) return;\n"
+ "  el.textContent = '⚠️ SIN GUARDAR'; el.style.color = '#ffcdd2';\n"
+ "}\n"
+ "function _pintarEstadoGuardado(cuando){\n",
+ "218b· el rótulo «sin guardar»")
+# (b) Los botones de «Informes» iban por posición en la lista: si se guardaba otro con la lista abierta, «Borrar» quitaba el de al
+# lado. Van por el id del informe, y «Borrar» dice cuál es y si se envió.
+for boton, funcion in (("load", "loadDraftData"), ("send", "sendSavedDirect"), ("del", "deleteSavedReport")):
+    s = sustituir(s,
+     "<button class=\"s-btn s-btn-%s\" onclick=\"%s(${index})\">" % (boton, funcion),
+     "<button class=\"s-btn s-btn-%s\" onclick=\"_delInforme218('%s','${_txt(item.id || '')}',${index})\">" % (boton, funcion),
+     "218c· «%s» por id" % funcion)
+s = sustituir(s,
+ "function deleteSavedReport(index) {\n  if(!confirm('¿Desea eliminar este informe guardado?')) return;\n",
+ "function _delInforme218(cual, id, index){\n"
+ "  const i = id ? getSavedReports().findIndex(function(b){ return b && b.id === id; }) : index;\n"
+ "  if (i < 0) { showToast('Ese informe ya no está en este teléfono. La lista se puso al día.', 'err'); renderSavedList(); return; }\n"
+ "  return window[cual](i);\n"
+ "}\n"
+ "function deleteSavedReport(index) {\n"
+ "  const _b = getSavedReports()[index]; if (!_b) return;\n"
+ "  const _donde = [_b.torre, (_b.ambito || 'apartamento') === 'torre' ? 'torre completa' : [_b.piso, _b.apto && 'apto. ' + _b.apto].filter(Boolean).join(', ')].filter(Boolean).join(' · ');\n"
+ "  if(!confirm('¿Borrar de este teléfono el informe ' + (_b.nro || 'sin número') + '?\\n' + _donde + '\\n\\n' +\n"
+ "     (!_b.enviado ? '⚠️ NO se ha enviado: existe solo aquí y no se puede recuperar.' :\n"
+ "      _b.editadoTras ? '⚠️ Lo que cambió después de enviarlo NO se ha enviado y se pierde. En Drive queda la versión de antes.' :\n"
+ "      'Ya se envió: en Drive queda.'))) return;\n",
+ "218d· «Borrar» dice cuál")
 
 open(SALIDA, "w", encoding="utf-8").write(s)
 

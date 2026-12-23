@@ -328,7 +328,7 @@ body:not(.plan) .item.heredado.her-pr .etq-her{display:none}
     <button type="button" class="hbtn hbtn-saved-list" onclick="abrirInformes()" title="Los informes que hay en este teléfono, enviados y sin enviar">📁 <span>Informes</span><b id="cnt"></b></button>
     <button type="button" class="hbtn hbtn-send" onclick="enviar()" title="Manda a Drive todos los pendientes. Hasta entonces viven solo aquí">📤 <span>Enviar</span><b id="cnt-pend"></b></button>
     <button type="button" class="hbtn hbtn-mas" id="btn-mas" onclick="toggleMasAcciones()" title="Resto de las acciones">⋯ <span>Más</span></button>
-    <span class="pie" id="pie">● <span id="conexion">en línea</span> · v217</span>
+    <span class="pie" id="pie">● <span id="conexion">en línea</span> · v218</span>
     <div class="hdr-sec" id="fila-mas">
       <button type="button" class="hbtn hbtn-pdf" onclick="vistaPrevia()" title="Muestra el informe como saldrá en el PDF, sin enviarlo">🖨️ <span>PDF</span></button>
       <button type="button" class="hbtn hbtn-save" onclick="guardar(true)" title="Guarda en este teléfono. Se guarda solo a los 2 segundos y cada 30">💾 <span>Guardar</span></button>
@@ -1178,11 +1178,11 @@ function pintarFotos(grid, fotos, anadir){
   fotos.forEach(f => {
     const c = document.createElement('div');
     c.className = 'foto';
-    const cargando = f.dato === '…';
-    c.innerHTML = (cargando ? '<div class="enDrive">⏳ cargando…</div>' :
+    const ilegible = f.dato === '✗', cargando = ilegible || f.dato === '…';   // 218: la que no se pudo leer no es «ya en Drive»
+    c.innerHTML = (ilegible ? '<div class="enDrive">⚠️ no se pudo leer</div>' : cargando ? '<div class="enDrive">⏳ cargando…</div>' :
                    f.dato ? '<img src="' + f.dato + '">' : '<div class="enDrive">📷 ya en Drive</div>') +
       '<textarea placeholder="Descripción..." oninput="marcar()" style="min-height:44px;font-size:12px"></textarea>' +
-      (f.dato && !cargando ? '<button type="button" onclick="this.parentElement.remove();_fotosSucias=true;marcar()">Eliminar</button>' : '');
+      (f.dato && (!cargando || ilegible) ? '<button type="button" onclick="this.parentElement.remove();_fotosSucias=true;marcar()">Eliminar</button>' : '');
     c.querySelector('textarea').value = f.pie || '';
     if (!f.dato) c.dataset.enDrive = '1';
     grid.appendChild(c);
@@ -1767,7 +1767,9 @@ async function enviarSolo(id){
   _tandaEnCurso = true;
   if (!(await frenoUrbanismo())){ _tandaEnCurso = false; return; }
   try { cartel('📤 Enviando ' + d.nro + '…\n\nNo cierre esta pantalla ni vuelva a pulsar.');
-        const r = await enviarUno(d, clave);
+        let r = await enviarUno(d, clave);
+        if (!r.ok && /^FOTOS SIN LEER/.test(r.error) && confirm('⚠️ ' + d.nro + ': ' + r.error.replace(/\D/g, '') + ' foto(s) no se pudieron leer en este teléfono.\n\nAceptar: enviarlo SIN esas fotos.\nCancelar: dejarlo pendiente. Cierre la app, ábrala de nuevo e inténtelo otra vez.'))
+          r = await enviarUno(d, clave, true);
         alert(r.ok ? '✓ ' + d.nro + ' enviado. Quedó en Drive › Inspección › ' + _rutaDrive(d) + '.' : '✗ ' + d.nro + ': ' + explicar(r.error)); }
   finally { cartel(''); _tandaEnCurso = false; }
   actualizarContador();
@@ -1777,7 +1779,7 @@ function borrarInforme(id){
   const d = listaGuardada().find(x => x.id === id);
   if (!d) return;
   if (!confirm((d.enviado ? 'Este informe ya está en Drive. ' : '⚠️ Este informe NO se ha enviado: existe solo aquí. ') +
-               '¿Borrarlo de este teléfono?')) return;
+               '¿Borrar ' + (d.nro || 'este informe') + ' de este teléfono?')) return;
   localStorage.setItem(CLAVE_LISTA, JSON.stringify(listaGuardada().filter(x => x.id !== id)));
   FotosDB.borrar(id).catch(() => {});
   if (idActual === id) idActual = null;
@@ -1835,7 +1837,7 @@ function cargarInforme(id){
     // Las imágenes llegan de IndexedDB un instante después; mientras, cada
     // foto se pinta con su pie y un «…». Un informe anterior a la v64 puede
     // traer `dato` dentro: se respeta.
-    _fotosCargando = FotosDB.leer(d.id).catch(() => ({})).then(grupos => {
+    _fotosCargando = leerFotos218(d.id).catch(() => ({})).then(grupos => {
       if (idActual !== d.id) return;
       (d.general || []).forEach(g => {
         // 17-nov-2026: una sección que no se pintó —en urbanismo, la Gas o Telecomunicaciones agregada a mano antes de la v188,
@@ -1843,14 +1845,14 @@ function cargarInforme(id){
         // pintaban las fotos de Minutas ni de los apartamentos; el guardado siguiente las dejaba fuera del informe.
         const grid = document.getElementById('fotos-' + g.id); if (!grid) return;
         const datos = grupos[g.id] || [];
-        pintarFotos(grid, (g.fotos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : datos[k] || '') })));
+        pintarFotos(grid, (g.fotos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : datos[k] || '✗') })));
       });
       const dmin = grupos['minutas'] || [];
-      pintarFotos(document.getElementById(GRID_MINUTAS), (d.fotosMinutas || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : dmin[k] || '') })));
+      pintarFotos(document.getElementById(GRID_MINUTAS), (d.fotosMinutas || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : dmin[k] || '✗') })));
       [...document.querySelectorAll('#filas-apto .fila-apto')].forEach((fila, i) => {
         const a = (d.apartamentos || [])[i]; if (!a) return;
         const datos = grupos['apto:' + i] || [];
-        pintarFotos(fila.querySelector('.fotos'), (a.fotos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : datos[k] || '') })));
+        pintarFotos(fila.querySelector('.fotos'), (a.fotos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : datos[k] || '✗') })));
       });
     });
   } finally {
@@ -2055,14 +2057,54 @@ let PLAZO_ENVIO_MS = 300000;
 let _REINTENTO_EXISTE_MS = 15000;
 // 201 (2-nov-2026): los cortes se recuerdan en el teléfono, no solo en memoria: si la app se cierra después de un corte, el
 // próximo Enviar de ese número igual pregunta primero si ya llegó. Se olvidan a los tres días.
+// 218 (23-dic-2026): cada corte guarda además la HUELLA de lo que se intentó mandar, con sus fotos. Antes guardaba solo la hora: si
+// después del corte se corregía el informe, el próximo Enviar encontraba en Drive la versión de antes, lo marcaba «enviado» y la
+// corrección no viajaba nunca. Ahora solo se da por llegado si lo que se va a mandar es lo mismo que se intentó; si cambió, se
+// manda. Un corte anotado por una versión vieja (solo la hora) no trae huella: se manda, que una copia -r2 se puede borrar y una
+// corrección perdida no se recupera.
 const _cortes = (function(){
   let base = {};
   try { base = JSON.parse(localStorage.getItem('garmel_cortes') || '{}') || {}; } catch (e) { base = {}; }
-  const ahora = Date.now(); Object.keys(base).forEach(function(k){ if (!(ahora - base[k] < 3 * 864e5)) delete base[k]; });
+  const hora = function(v){ return v && typeof v === 'object' ? v.t : v; };
+  const ahora = Date.now(); Object.keys(base).forEach(function(k){ if (!(ahora - hora(base[k]) < 3 * 864e5)) delete base[k]; });
   const guardar = function(){ try { localStorage.setItem('garmel_cortes', JSON.stringify(base)); } catch (e) {} };
   return new Proxy(base, { set: function(o, k, v){ o[k] = v; guardar(); return true; },
                            deleteProperty: function(o, k){ delete o[k]; guardar(); return true; } });
 })();
+// Huella corta de un texto (cyrb53). De una foto se miran el largo y una muestra: leer enteras 36 fotos trabaría el teléfono.
+function _huellaTexto(t, paso){
+  let a = 0xdeadbeef, b = 0x41c6ce57; t = String(t || '');
+  for (let i = 0; i < t.length; i += (paso || 1)) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+function _huellaFoto(dato){ dato = String(dato || ''); return dato.length.toString(36) + '.' + _huellaTexto(dato, Math.max(1, Math.floor(dato.length / 4000))); }
+// Lo que cambia solo, sin que nadie corrija nada, no cuenta: la hora de guardado, las marcas de envío, el número y el orden de las
+// claves. Lo vacío tampoco: un informe recién abierto trae '' donde el guardado no trae nada.
+const _NO_CUENTA_218 = { id: 1, nro: 1, timestamp: 1, guardado: 1, enviado: 1, editadoTras: 1, fotosDB: 1, fotosEnIdb: 1, fotosEnviadas: 1, uso: 1, planilla: 1 };
+function _huellaEnvio(d, fotos){
+  const limpio = function(v){
+    if (Array.isArray(v)) { const l = v.map(function(x){ const y = limpio(x); return y === undefined ? null : y; }); while (l.length && l[l.length - 1] === null) l.pop(); return l.length ? l : undefined; }
+    if (v && typeof v === 'object') { const o = {}; let n = 0; Object.keys(v).sort().forEach(function(k){ const y = limpio(v[k]); if (y !== undefined) { o[k] = y; n++; } }); return n ? o : undefined; }
+    return v === '' || v === null || v === undefined || v === false ? undefined : v;
+  };
+  const c = {}; Object.keys(d || {}).forEach(function(k){ if (!_NO_CUENTA_218[k] && !(k === 'fotos' && !Array.isArray(d[k]))) c[k] = d[k]; });
+  const f = (fotos || []).map(function(x){ return x.nombre + '=' + _huellaFoto(x.dato); }).sort();
+  return _huellaTexto(JSON.stringify([limpio(c) || null, f]));
+}
+function _anotarCorte(nro, desde, huella, guardado){ _cortes[nro] = { t: desde, h: huella, g: guardado || '' }; }
+// El corte de ese número, solo si lo que se intentó mandar es lo mismo que se va a mandar ahora.
+function _corteIgual(nro, huella){
+  const c = _cortes[nro]; if (!c) return null;
+  if (typeof c === 'object' && c.h && c.h === huella) return c;
+  console.warn(nro, 'tuvo un corte, pero lo de ahora es distinto de lo que se intentó: se manda sin preguntar');
+  return null;
+}
+// Cuándo se logró el último envío de cada número: un archivo de antes de esa hora es el de aquel envío, no el de este.
+const _logrados218 = (function(){ let g = {}; try { g = JSON.parse(localStorage.getItem('garmel_logrados') || '{}') || {}; } catch (e) { g = {}; }
+  Object.keys(g).forEach(function(k){ if (!(Date.now() - g[k] < 864e5)) delete g[k]; }); return g; })();
+function _envioListo(nro){ delete _cortes[nro]; _logrados218[nro] = Date.now(); try { localStorage.setItem('garmel_logrados', JSON.stringify(_logrados218)); } catch (e) {} }
 async function _yaArchivado(clave, nro, sector, torre, tipo, desde, repetir, guardado){
   for (let intento = 0; intento < (repetir ? 2 : 1); intento++) {
     if (intento) await new Promise(function(r){ setTimeout(r, _REINTENTO_EXISTE_MS); });
@@ -2070,17 +2112,21 @@ async function _yaArchivado(clave, nro, sector, torre, tipo, desde, repetir, gua
     try {
       const cuerpo = { clave: clave, accion: 'existe', nro: nro, sector: sector, torre: torre };
       if (tipo) cuerpo.tipo = tipo;
+      const pregunta = Date.now();
       const r = await fetch(RELEVO_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                                           body: JSON.stringify(cuerpo), signal: corte.signal });
       const j = await r.json();
       if (j && j.ok && j.existe) {
         const ventana = Math.round((Date.now() - (desde || Date.now())) / 1000) + 120;
-        const mismoGuardado = !!(guardado && j.guardado && j.guardado === guardado);
-        if (mismoGuardado || typeof j.hace !== 'number' || j.hace <= ventana) {
+        // 218: si los dos traen la hora de guardado, manda ella: otra hora es otra versión, aunque sea de hace un minuto. Si no la
+        // traen (obra), vale la ventana de siempre, salvo que el archivo sea de antes del último envío logrado.
+        const conHora = !!(guardado && j.guardado), previo = _logrados218[nro];
+        const deAntes = !conHora && previo && typeof j.hace === 'number' && j.hace >= Math.floor((pregunta - previo) / 1000);
+        if (conHora ? j.guardado === guardado : (!deAntes && (typeof j.hace !== 'number' || j.hace <= ventana))) {
           console.warn(nro, 'ya estaba archivado aunque la respuesta no llegó:', j.ultimo, 'hace', j.hace, 's');
           return j.ultimo || true;
         }
-        console.warn(nro, 'hay un archivo con ese número pero es de antes (hace', j.hace, 's, ventana', ventana, 's)');
+        console.warn(nro, 'hay un archivo con ese número pero es de otro envío (hace', j.hace, 's, ventana', ventana, 's)');
       }
     } catch (e) { console.warn('No se pudo comprobar si', nro, 'ya está archivado:', (e && e.message) || e); }
     finally { clearTimeout(reloj); }
@@ -2089,38 +2135,56 @@ async function _yaArchivado(clave, nro, sector, torre, tipo, desde, repetir, gua
 }
 function _minutosDeEspera(){ return Math.max(1, Math.round(PLAZO_ENVIO_MS / 60000)); }
 
-async function enviarUno(d, clave){
+// 218 (23-dic-2026): una lectura de fotos que falla se intenta otra vez antes de darla por perdida, y se cuentan las que el
+// informe dice tener y no aparecen. Antes el error se callaba y el informe salía «enviado» sin sus fotos.
+function leerFotos218(id){ return FotosDB.leer(id).catch(() => new Promise(r => setTimeout(r, 400)).then(() => FotosDB.leer(id))); }
+// Cuenta cualquier lista de fotos del informe (SHA lleva además las generales, las de hallazgos y las de obstáculos).
+function fotosQueFaltan(d, sobre){
+  let dichas = 0;
+  (function ver(v){ if (!v || typeof v !== 'object') return;
+    Object.keys(v).forEach(k => { if (/^fotos/.test(k) && Array.isArray(v[k])) dichas += v[k].filter(f => f && !f.enDrive).length; else ver(v[k]); });
+  })(d);
+  return Math.max(0, dichas - sobre.fotos.length);
+}
+async function enviarUno(d, clave, sinFotos){
   // Con señal mala el envío se quedaba colgado sin decir nada; se corta solo al cumplirse
   // PLAZO_ENVIO_MS (184: 5 min, antes 90 s, con el contador en el cartel) y, antes de darlo
   // por fallido, `rescatar` le pregunta al relevo si ya lo archivó.
   const corte = new AbortController();
   const reloj = setTimeout(() => corte.abort(), PLAZO_ENVIO_MS);
   const t0 = Date.now();
+  let huella = '';
   const latido = setInterval(() => cartelSegundos('⏳ ' + Math.round((Date.now() - t0) / 1000) + ' s · el relevo archiva, arma el PDF y lo pasa a Smartsheet; con muchas fotos tarda más de un minuto.'), 1000);
   try {
-    // 184: si el envío anterior de este número se quedó sin respuesta, primero se mira si ya llegó.
-    if (_cortes[d.nro]){
-      cartelSegundos('⏳ El envío anterior quedó sin respuesta: comprobando si ya llegó…');
-      const ya = await _yaArchivado(clave, d.nro, SECTOR_POR_CONVENIO[d.convenio], d.torre, TIPO_INFORME, _cortes[d.nro], false, d.guardado);
-      if (ya){ delete _cortes[d.nro]; marcarEnviado(d.id, d.nro); return { ok: true, rescatado: true }; }
-    }
     // Las fotos se leen de IndexedDB después de que termine cualquier
     // escritura en curso: lo que viaja es lo último que se guardó.
     await _escrituraFotos.catch(() => {});
-    const grupos = await FotosDB.leer(d.id).catch(() => ({}));
+    const grupos = await leerFotos218(d.id).catch(() => ({}));
+    const sobre = sobreDe(d, clave, grupos);
+    const faltanFotos = sinFotos ? 0 : fotosQueFaltan(d, sobre);
+    if (faltanFotos) return { ok: false, error: 'FOTOS SIN LEER: ' + faltanFotos };
+    huella = _huellaEnvio(sobre.datos, sobre.fotos);
+    // 184: si el envío anterior de este número se quedó sin respuesta, primero se mira si ya llegó.
+    const previo = _corteIgual(d.nro, huella);
+    if (previo){
+      cartelSegundos('⏳ El envío anterior quedó sin respuesta: comprobando si ya llegó…');
+      const ya = await _yaArchivado(clave, d.nro, SECTOR_POR_CONVENIO[d.convenio], d.torre, TIPO_INFORME, previo.t, false, previo.g);
+      if (ya){ _envioListo(d.nro); marcarEnviado(d.id, d.nro, d); return { ok: true, rescatado: true }; }
+    }
     const r = await fetch(RELEVO_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(sobreDe(d, clave, grupos)),
+      body: JSON.stringify(sobre),
       signal: corte.signal
     });
     const res = await r.json();
-    if (res.ok){ delete _cortes[d.nro]; marcarEnviado(d.id, d.nro); return { ok: true }; }
-    clearInterval(latido);   // el contador no pisa lo que diga `rescatar`
-    return await rescatar(d, clave, res.error || 'Error desconocido', t0);
+    if (res.ok){ _envioListo(d.nro); marcarEnviado(d.id, d.nro, d); return { ok: true }; }
+    // 218: el relevo contestó que NO pudo. No se rescata: `existe` dice que sí con solo encontrar el archivo de datos, y si se
+    // cayó a mitad de las fotos el informe quedaba «enviado» con fotos de menos. Sigue pendiente y se reenvía completo.
+    return { ok: false, error: res.error || 'Error desconocido' };
   } catch (e) {
     clearInterval(latido);
-    return await rescatar(d, clave, (e && e.name === 'AbortError') ? 'Sin respuesta en ' + _minutosDeEspera() + ' minutos' : String(e), t0);
+    return await rescatar(d, clave, (e && e.name === 'AbortError') ? 'Sin respuesta en ' + _minutosDeEspera() + ' minutos' : String(e), t0, huella);
   } finally { clearTimeout(reloj); clearInterval(latido); }
 }
 
@@ -2132,8 +2196,10 @@ async function enviarUno(d, clave){
 // intento: el mismo número de un envío anterior no cuenta. Si se cortó por tiempo
 // se mira dos veces, y el corte se recuerda para preguntar otra vez antes de
 // reenviar. Si no se puede confirmar, el fallo se informa como antes.
-async function rescatar(d, clave, error, desde){
+async function rescatar(d, clave, error, desde, huella){
   const fallo = { ok: false, error };
+  // 218: cualquier corte se recuerda, no solo el de tiempo (en obra, desde el 201).
+  if (huella) _anotarCorte(d.nro, desde || Date.now(), huella, d.guardado);
   if (/clave|faltan|sector/i.test(error) || !navigator.onLine) return fallo;
   const sec = SECTOR_POR_CONVENIO[d.convenio];
   if (!sec || !d.torre) return fallo;
@@ -2142,21 +2208,26 @@ async function rescatar(d, clave, error, desde){
   const ya = await _yaArchivado(clave, d.nro, sec, d.torre, TIPO_INFORME, desde || Date.now(), cortado, d.guardado);
   if (ya){
     console.warn(d.nro, 'sí quedó archivado aunque la respuesta no llegó:', error, ya);
-    delete _cortes[d.nro];
-    marcarEnviado(d.id, d.nro);
+    _envioListo(d.nro);
+    marcarEnviado(d.id, d.nro, d);
     return { ok: true, rescatado: true };
   }
-  if (cortado) _cortes[d.nro] = desde || Date.now();
   return fallo;
 }
 
-function marcarEnviado(id, nro){
+function marcarEnviado(id, nro, enviadoD){
   try {
     const l = listaGuardada();
     const x = l.find(y => y.id === id);
     if (x){
       x.enviado = new Date().toLocaleString();
       delete x.editadoTras;
+      // 218: si se guardó algo mientras viajaba, eso no salió: queda «editado después», con sus fotos, para reenviarlo.
+      if (enviadoD && _huellaInforme(x) !== _huellaInforme(enviadoD)){
+        x.editadoTras = new Date().toLocaleString();
+        localStorage.setItem(CLAVE_LISTA, JSON.stringify(l)); actualizarContador();
+        return;
+      }
       // Las fotografías ya están en Drive: aquí solo ocupaban sitio. Se quedan
       // el pie y la marca. Con fotos de ~300 KB, dos informes llenaban el
       // teléfono aunque ya estuvieran enviados.
@@ -2165,8 +2236,9 @@ function marcarEnviado(id, nro){
       (x.apartamentos || []).forEach(a => { a.fotos = (a.fotos || []).map(soltar); });
       x.fotosMinutas = (x.fotosMinutas || []).map(soltar);
       FotosDB.borrar(id).catch(() => {});
-      // Si es el que está en pantalla, sus fotos en el grid pasan a «ya en
-      // Drive» en el próximo guardado; hasta entonces se siguen viendo.
+      // Si es el que está en pantalla, sus fotos se siguen viendo pero ya cuentan como «en Drive». 218: sin esto, el siguiente
+      // guardado lo daba por «editado después» sin que nadie lo tocara. Con una foto todavía sin guardar no se toca nada.
+      if (idActual === id && !_fotosSucias) document.querySelectorAll('.foto').forEach(f => { f.dataset.enDrive = '1'; const b = f.querySelector('button'); if (b) b.remove(); });
     }
     localStorage.setItem(CLAVE_LISTA, JSON.stringify(l));
     actualizarContador();
@@ -2205,6 +2277,7 @@ function _rutaDrive(d){
   return [sec, 'Torres', d.torre || 'torre', ({ servicios: 'Servicios', sha: 'SHA' })[d.tipo] || 'Informe'].join(' › ');
 }
 function explicar(err){
+  if (/^FOTOS SIN LEER/.test(err)) return err.replace(/\D/g, '') + ' foto(s) no se pudieron leer en este teléfono. No se envió incompleto: cierre la app, ábrala de nuevo e inténtelo. Si sigue igual, envíelo solo desde Informes y se le va a preguntar.';
   if (/clave/i.test(err))  return 'La clave de este teléfono no es válida. Abra otra vez el enlace de configuración.';
   if (/sector/i.test(err)) return 'El informe no tiene convenio, y sin convenio no sabe a qué sector va.';
   if (/faltan/i.test(err)) return 'Al informe le faltan datos de cabecera: ' + err;
@@ -2273,9 +2346,13 @@ async function enviar(){
   _tandaEnCurso = true;
   if (!(await frenoUrbanismo())){ _tandaEnCurso = false; return; }
   let bien = 0; const fallos = [];
+  let yaSalieron = 0;
   try {
-    for (const d of pendientes){
-      cartel('📤 Enviando ' + (bien + fallos.length + 1) + ' de ' + pendientes.length + '…\n\n' +
+    for (const c of pendientes){
+      // 218: se vuelve a leer justo antes de mandarlo. Si ya salió desde otra ventana, o se borró, no se repite.
+      const d = listaGuardada().find(x => x.id === c.id);
+      if (!d || d.enviado){ yaSalieron++; continue; }
+      cartel('📤 Enviando ' + (bien + yaSalieron + fallos.length + 1) + ' de ' + pendientes.length + '…\n\n' +
              'No cierre esta pantalla ni vuelva a pulsar Enviar.');
       const r = await enviarUno(d, clave);
       if (r.ok) bien++; else { fallos.push(d.nro + ': ' + explicar(r.error)); console.error(d.nro, r.error); }
@@ -2284,6 +2361,7 @@ async function enviar(){
 
   actualizarContador();
   alert((bien ? '✓ ' + bien + ' informe(s) enviado(s) a Drive.\n\n' : '') +
+        (yaSalieron ? yaSalieron + ' ya habían salido desde otra ventana: no se repiten.\n\n' : '') +
         (fallos.length ? '✗ ' + fallos.length + ' sin enviar — siguen guardados aquí:\n\n' + fallos.join('\n\n') : '') + fuera);
 }
 
@@ -3798,6 +3876,30 @@ document.addEventListener('visibilitychange', function(){ if (document.visibilit
     _envios193++;
     try { return await base.apply(this, arguments); }
     finally { if (--_envios193 <= 0) { _envios193 = 0; _terminar193(); } }
+  };
+});
+
+// ── 218. Un solo envío a la vez, aunque haya dos ventanas abiertas (23-dic-2026) ─────────────────────────────────────────
+// El 2-dic salieron 64 informes repetidos, idénticos, de las T-50 y T-51. «Ya hay un envío en curso» se recordaba en una variable
+// de cada ventana: con el formulario abierto dos veces (la app instalada y una pestaña de Chrome) las dos mandaban la misma
+// tanda. Ahora el turno lo da el navegador (Web Locks) y vale para todas las ventanas del teléfono; se suelta solo si la ventana
+// se cierra. Donde el navegador no lo tiene queda lo de antes, y además cada tanda vuelve a leer el informe justo antes de
+// mandarlo: si ya salió por otro lado, no lo repite. Va al final, para envolver lo que ya envolvieron los demás.
+let _turnoAqui218 = false;
+['enviarPendientes', 'enviarAlRelevo', 'enviar', 'enviarSolo', 'oficinaEnviarDefinitiva'].forEach(function(n){
+  if (typeof window[n] !== 'function') return;
+  const base = window[n];
+  window[n] = async function(){
+    const yo = this, arg = arguments;
+    if (_turnoAqui218 || !navigator.locks || !navigator.locks.request) return base.apply(yo, arg);
+    return navigator.locks.request('garmel-envio-' + ((typeof TIPO_INFORME !== 'undefined' && TIPO_INFORME) || 'obra'), { ifAvailable: true }, async function(turno){
+      if (!turno) {
+        alert('Ya se está enviando desde otra ventana de esta misma app.\n\nEspere a que termine, o cierre la otra ventana y vuelva a tocar Enviar. Sus informes siguen guardados.');
+        return;
+      }
+      _turnoAqui218 = true;
+      try { return await base.apply(yo, arg); } finally { _turnoAqui218 = false; }
+    });
   };
 });
 

@@ -1044,11 +1044,11 @@ function pintarFotos(grid, fotos, anadir){
   fotos.forEach(f => {
     const c = document.createElement('div');
     c.className = 'foto';
-    const cargando = f.dato === '\u2026';
-    c.innerHTML = (cargando ? '<div class="enDrive">⏳ cargando…</div>' :
+    const ilegible = f.dato === '\u2717', cargando = ilegible || f.dato === '\u2026';   // 218: la que no se pudo leer no es «ya en Drive»
+    c.innerHTML = (ilegible ? '<div class="enDrive">⚠️ no se pudo leer</div>' : cargando ? '<div class="enDrive">⏳ cargando…</div>' :
                    f.dato ? '<img src="' + f.dato + '">' : '<div class="enDrive">📷 ya en Drive</div>') +
       '<textarea placeholder="Descripción..." oninput="marcar()" style="min-height:44px;font-size:12px"></textarea>' +
-      (f.dato && !cargando ? '<button type="button" onclick="this.parentElement.remove();_fotosSucias=true;marcar()">Eliminar</button>' : '');
+      (f.dato && (!cargando || ilegible) ? '<button type="button" onclick="this.parentElement.remove();_fotosSucias=true;marcar()">Eliminar</button>' : '');
     c.querySelector('textarea').value = f.pie || '';
     if (!f.dato) c.dataset.enDrive = '1';
     grid.appendChild(c);
@@ -1551,7 +1551,9 @@ async function enviarSolo(id){
   if (_tandaEnCurso){ alert('Ya hay un envío en curso. Espere a que termine.'); return; }
   _tandaEnCurso = true;
   try { cartel('📤 Enviando ' + d.nro + '…\\n\\nNo cierre esta pantalla ni vuelva a pulsar.');
-        const r = await enviarUno(d, clave);
+        let r = await enviarUno(d, clave);
+        if (!r.ok && /^FOTOS SIN LEER/.test(r.error) && confirm('⚠️ ' + d.nro + ': ' + r.error.replace(/\\D/g, '') + ' foto(s) no se pudieron leer en este teléfono.\\n\\nAceptar: enviarlo SIN esas fotos.\\nCancelar: dejarlo pendiente. Cierre la app, ábrala de nuevo e inténtelo otra vez.'))
+          r = await enviarUno(d, clave, true);
         alert(r.ok ? '✓ ' + d.nro + ' enviado. Quedó en Drive › Inspección › ' + _rutaDrive(d) + '.' : '✗ ' + d.nro + ': ' + explicar(r.error)); }
   finally { cartel(''); _tandaEnCurso = false; }
   actualizarContador();
@@ -1561,7 +1563,7 @@ function borrarInforme(id){
   const d = listaGuardada().find(x => x.id === id);
   if (!d) return;
   if (!confirm((d.enviado ? 'Este informe ya está en Drive. ' : '⚠️ Este informe NO se ha enviado: existe solo aquí. ') +
-               '¿Borrarlo de este teléfono?')) return;
+               '¿Borrar ' + (d.nro || 'este informe') + ' de este teléfono?')) return;
   localStorage.setItem(CLAVE_LISTA, JSON.stringify(listaGuardada().filter(x => x.id !== id)));
   FotosDB.borrar(id).catch(() => {});
   if (idActual === id) idActual = null;
@@ -1617,7 +1619,7 @@ function cargarInforme(id){
     // Las imágenes llegan de IndexedDB un instante después; mientras, cada
     // foto se pinta con su pie y un «…». Un informe anterior a la v64 puede
     // traer `dato` dentro: se respeta.
-    _fotosCargando = FotosDB.leer(d.id).catch(() => ({})).then(grupos => {
+    _fotosCargando = leerFotos218(d.id).catch(() => ({})).then(grupos => {
       if (idActual !== d.id) return;
       (d.general || []).forEach(g => {
         // 17-nov-2026: una sección que no se pintó —en urbanismo, la Gas o Telecomunicaciones agregada a mano antes de la v188,
@@ -1625,14 +1627,14 @@ function cargarInforme(id){
         // pintaban las fotos de Minutas ni de los apartamentos; el guardado siguiente las dejaba fuera del informe.
         const grid = document.getElementById('fotos-' + g.id); if (!grid) return;
         const datos = grupos[g.id] || [];
-        pintarFotos(grid, (g.fotos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : datos[k] || '') })));
+        pintarFotos(grid, (g.fotos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : datos[k] || '\u2717') })));
       });
       const dmin = grupos['minutas'] || [];
-      pintarFotos(document.getElementById(GRID_MINUTAS), (d.fotosMinutas || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : dmin[k] || '') })));
+      pintarFotos(document.getElementById(GRID_MINUTAS), (d.fotosMinutas || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : dmin[k] || '\u2717') })));
       [...document.querySelectorAll('#filas-apto .fila-apto')].forEach((fila, i) => {
         const a = (d.apartamentos || [])[i]; if (!a) return;
         const datos = grupos['apto:' + i] || [];
-        pintarFotos(fila.querySelector('.fotos'), (a.fotos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : datos[k] || '') })));
+        pintarFotos(fila.querySelector('.fotos'), (a.fotos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : datos[k] || '\u2717') })));
       });
     });
   } finally {
@@ -1819,38 +1821,56 @@ function cartelSegundos(texto){
 }
 
 @@ENVIO_PACIENTE@@
-async function enviarUno(d, clave){
+// 218 (23-dic-2026): una lectura de fotos que falla se intenta otra vez antes de darla por perdida, y se cuentan las que el
+// informe dice tener y no aparecen. Antes el error se callaba y el informe salía «enviado» sin sus fotos.
+function leerFotos218(id){ return FotosDB.leer(id).catch(() => new Promise(r => setTimeout(r, 400)).then(() => FotosDB.leer(id))); }
+// Cuenta cualquier lista de fotos del informe (SHA lleva además las generales, las de hallazgos y las de obstáculos).
+function fotosQueFaltan(d, sobre){
+  let dichas = 0;
+  (function ver(v){ if (!v || typeof v !== 'object') return;
+    Object.keys(v).forEach(k => { if (/^fotos/.test(k) && Array.isArray(v[k])) dichas += v[k].filter(f => f && !f.enDrive).length; else ver(v[k]); });
+  })(d);
+  return Math.max(0, dichas - sobre.fotos.length);
+}
+async function enviarUno(d, clave, sinFotos){
   // Con señal mala el envío se quedaba colgado sin decir nada; se corta solo al cumplirse
   // PLAZO_ENVIO_MS (184: 5 min, antes 90 s, con el contador en el cartel) y, antes de darlo
   // por fallido, `rescatar` le pregunta al relevo si ya lo archivó.
   const corte = new AbortController();
   const reloj = setTimeout(() => corte.abort(), PLAZO_ENVIO_MS);
   const t0 = Date.now();
+  let huella = '';
   const latido = setInterval(() => cartelSegundos('⏳ ' + Math.round((Date.now() - t0) / 1000) + ' s · el relevo archiva, arma el PDF y lo pasa a Smartsheet; con muchas fotos tarda más de un minuto.'), 1000);
   try {
-    // 184: si el envío anterior de este número se quedó sin respuesta, primero se mira si ya llegó.
-    if (_cortes[d.nro]){
-      cartelSegundos('⏳ El envío anterior quedó sin respuesta: comprobando si ya llegó…');
-      const ya = await _yaArchivado(clave, d.nro, SECTOR_POR_CONVENIO[d.convenio], d.torre, TIPO_INFORME, _cortes[d.nro], false, d.guardado);
-      if (ya){ delete _cortes[d.nro]; marcarEnviado(d.id, d.nro); return { ok: true, rescatado: true }; }
-    }
     // Las fotos se leen de IndexedDB después de que termine cualquier
     // escritura en curso: lo que viaja es lo último que se guardó.
     await _escrituraFotos.catch(() => {});
-    const grupos = await FotosDB.leer(d.id).catch(() => ({}));
+    const grupos = await leerFotos218(d.id).catch(() => ({}));
+    const sobre = sobreDe(d, clave, grupos);
+    const faltanFotos = sinFotos ? 0 : fotosQueFaltan(d, sobre);
+    if (faltanFotos) return { ok: false, error: 'FOTOS SIN LEER: ' + faltanFotos };
+    huella = _huellaEnvio(sobre.datos, sobre.fotos);
+    // 184: si el envío anterior de este número se quedó sin respuesta, primero se mira si ya llegó.
+    const previo = _corteIgual(d.nro, huella);
+    if (previo){
+      cartelSegundos('⏳ El envío anterior quedó sin respuesta: comprobando si ya llegó…');
+      const ya = await _yaArchivado(clave, d.nro, SECTOR_POR_CONVENIO[d.convenio], d.torre, TIPO_INFORME, previo.t, false, previo.g);
+      if (ya){ _envioListo(d.nro); marcarEnviado(d.id, d.nro, d); return { ok: true, rescatado: true }; }
+    }
     const r = await fetch(RELEVO_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(sobreDe(d, clave, grupos)),
+      body: JSON.stringify(sobre),
       signal: corte.signal
     });
     const res = await r.json();
-    if (res.ok){ delete _cortes[d.nro]; marcarEnviado(d.id, d.nro); return { ok: true }; }
-    clearInterval(latido);   // el contador no pisa lo que diga `rescatar`
-    return await rescatar(d, clave, res.error || 'Error desconocido', t0);
+    if (res.ok){ _envioListo(d.nro); marcarEnviado(d.id, d.nro, d); return { ok: true }; }
+    // 218: el relevo contestó que NO pudo. No se rescata: `existe` dice que sí con solo encontrar el archivo de datos, y si se
+    // cayó a mitad de las fotos el informe quedaba «enviado» con fotos de menos. Sigue pendiente y se reenvía completo.
+    return { ok: false, error: res.error || 'Error desconocido' };
   } catch (e) {
     clearInterval(latido);
-    return await rescatar(d, clave, (e && e.name === 'AbortError') ? 'Sin respuesta en ' + _minutosDeEspera() + ' minutos' : String(e), t0);
+    return await rescatar(d, clave, (e && e.name === 'AbortError') ? 'Sin respuesta en ' + _minutosDeEspera() + ' minutos' : String(e), t0, huella);
   } finally { clearTimeout(reloj); clearInterval(latido); }
 }
 
@@ -1862,8 +1882,10 @@ async function enviarUno(d, clave){
 // intento: el mismo número de un envío anterior no cuenta. Si se cortó por tiempo
 // se mira dos veces, y el corte se recuerda para preguntar otra vez antes de
 // reenviar. Si no se puede confirmar, el fallo se informa como antes.
-async function rescatar(d, clave, error, desde){
+async function rescatar(d, clave, error, desde, huella){
   const fallo = { ok: false, error };
+  // 218: cualquier corte se recuerda, no solo el de tiempo (en obra, desde el 201).
+  if (huella) _anotarCorte(d.nro, desde || Date.now(), huella, d.guardado);
   if (/clave|faltan|sector/i.test(error) || !navigator.onLine) return fallo;
   const sec = SECTOR_POR_CONVENIO[d.convenio];
   if (!sec || !d.torre) return fallo;
@@ -1872,21 +1894,26 @@ async function rescatar(d, clave, error, desde){
   const ya = await _yaArchivado(clave, d.nro, sec, d.torre, TIPO_INFORME, desde || Date.now(), cortado, d.guardado);
   if (ya){
     console.warn(d.nro, 'sí quedó archivado aunque la respuesta no llegó:', error, ya);
-    delete _cortes[d.nro];
-    marcarEnviado(d.id, d.nro);
+    _envioListo(d.nro);
+    marcarEnviado(d.id, d.nro, d);
     return { ok: true, rescatado: true };
   }
-  if (cortado) _cortes[d.nro] = desde || Date.now();
   return fallo;
 }
 
-function marcarEnviado(id, nro){
+function marcarEnviado(id, nro, enviadoD){
   try {
     const l = listaGuardada();
     const x = l.find(y => y.id === id);
     if (x){
       x.enviado = new Date().toLocaleString();
       delete x.editadoTras;
+      // 218: si se guardó algo mientras viajaba, eso no salió: queda «editado después», con sus fotos, para reenviarlo.
+      if (enviadoD && _huellaInforme(x) !== _huellaInforme(enviadoD)){
+        x.editadoTras = new Date().toLocaleString();
+        localStorage.setItem(CLAVE_LISTA, JSON.stringify(l)); actualizarContador();
+        return;
+      }
       // Las fotografías ya están en Drive: aquí solo ocupaban sitio. Se quedan
       // el pie y la marca. Con fotos de ~300 KB, dos informes llenaban el
       // teléfono aunque ya estuvieran enviados.
@@ -1895,8 +1922,9 @@ function marcarEnviado(id, nro){
       (x.apartamentos || []).forEach(a => { a.fotos = (a.fotos || []).map(soltar); });
       x.fotosMinutas = (x.fotosMinutas || []).map(soltar);
       FotosDB.borrar(id).catch(() => {});
-      // Si es el que está en pantalla, sus fotos en el grid pasan a «ya en
-      // Drive» en el próximo guardado; hasta entonces se siguen viendo.
+      // Si es el que está en pantalla, sus fotos se siguen viendo pero ya cuentan como «en Drive». 218: sin esto, el siguiente
+      // guardado lo daba por «editado después» sin que nadie lo tocara. Con una foto todavía sin guardar no se toca nada.
+      if (idActual === id && !_fotosSucias) document.querySelectorAll('.foto').forEach(f => { f.dataset.enDrive = '1'; const b = f.querySelector('button'); if (b) b.remove(); });
     }
     localStorage.setItem(CLAVE_LISTA, JSON.stringify(l));
     actualizarContador();
@@ -1935,6 +1963,7 @@ function _rutaDrive(d){
   return [sec, 'Torres', d.torre || 'torre', ({ servicios: 'Servicios', sha: 'SHA' })[d.tipo] || 'Informe'].join(' › ');
 }
 function explicar(err){
+  if (/^FOTOS SIN LEER/.test(err)) return err.replace(/\\D/g, '') + ' foto(s) no se pudieron leer en este teléfono. No se envió incompleto: cierre la app, ábrala de nuevo e inténtelo. Si sigue igual, envíelo solo desde Informes y se le va a preguntar.';
   if (/clave/i.test(err))  return 'La clave de este teléfono no es válida. Abra otra vez el enlace de configuración.';
   if (/sector/i.test(err)) return 'El informe no tiene convenio, y sin convenio no sabe a qué sector va.';
   if (/faltan/i.test(err)) return 'Al informe le faltan datos de cabecera: ' + err;
@@ -1984,9 +2013,13 @@ async function enviar(){
 
   _tandaEnCurso = true;
   let bien = 0; const fallos = [];
+  let yaSalieron = 0;
   try {
-    for (const d of pendientes){
-      cartel('📤 Enviando ' + (bien + fallos.length + 1) + ' de ' + pendientes.length + '…\\n\\n' +
+    for (const c of pendientes){
+      // 218: se vuelve a leer justo antes de mandarlo. Si ya salió desde otra ventana, o se borró, no se repite.
+      const d = listaGuardada().find(x => x.id === c.id);
+      if (!d || d.enviado){ yaSalieron++; continue; }
+      cartel('📤 Enviando ' + (bien + yaSalieron + fallos.length + 1) + ' de ' + pendientes.length + '…\\n\\n' +
              'No cierre esta pantalla ni vuelva a pulsar Enviar.');
       const r = await enviarUno(d, clave);
       if (r.ok) bien++; else { fallos.push(d.nro + ': ' + explicar(r.error)); console.error(d.nro, r.error); }
@@ -1995,6 +2028,7 @@ async function enviar(){
 
   actualizarContador();
   alert((bien ? '✓ ' + bien + ' informe(s) enviado(s) a Drive.\\n\\n' : '') +
+        (yaSalieron ? yaSalieron + ' ya habían salido desde otra ventana: no se repiten.\\n\\n' : '') +
         (fallos.length ? '✗ ' + fallos.length + ' sin enviar — siguen guardados aquí:\\n\\n' + fallos.join('\\n\\n') : '') + fuera);
 }
 
@@ -2214,6 +2248,9 @@ JS = JS.replace(_ANCLA_SW, ANTES_DE_ENVIAR_JS + "\n" + _ANCLA_SW)
 # Y el teléfono no se duerme mientras envía (Diego Orta, 20-oct-2026; obra, cambio 193): comun/pantalla_encendida.js.
 PANTALLA_ENCENDIDA_JS = open(os.path.join(RAIZ, "comun", "pantalla_encendida.js"), encoding="utf-8").read()
 JS = JS.replace(_ANCLA_SW, PANTALLA_ENCENDIDA_JS + "\n" + _ANCLA_SW)
+# 218 · Un solo envío a la vez aunque haya dos ventanas (obra, cambio 218): comun/un_envio_a_la_vez.js, envuelve a los de arriba.
+UN_ENVIO_JS = open(os.path.join(RAIZ, "comun", "un_envio_a_la_vez.js"), encoding="utf-8").read()
+JS = JS.replace(_ANCLA_SW, UN_ENVIO_JS + "\n" + _ANCLA_SW)
 # Y «📄 Ver PDF» en el buscador de informes, sin traerlo al formulario (Diego Orta, 27-oct-2026; obra, cambio 194):
 # comun/ver_pdf.js, después de oficina_copiar_motor.js, cuyo _oficinaPintar envuelve.
 VER_PDF_JS = open(os.path.join(RAIZ, "comun", "ver_pdf.js"), encoding="utf-8").read()

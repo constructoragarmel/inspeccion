@@ -41,6 +41,13 @@ function _idbHacer(modo, fn){
 }
 function _fotosPut(id, fotos){ return _idbHacer('readwrite', function(t){ return t.put({ id: id, fotos: fotos, cuando: Date.now() }); }); }
 function _fotosGet(id){ return _idbHacer('readonly', function(t){ return t.get(id); }).then(function(r){ return r ? r.fotos : null; }); }
+// 218: una lectura que falla se intenta otra vez con la base reabierta antes de darla por perdida.
+function _fotosGetSeguro(id){
+  return _fotosGet(id).catch(function(){
+    return new Promise(function(r){ setTimeout(r, 400); }).then(function(){ _idbPromesa = null; _idbOk = (typeof indexedDB !== 'undefined'); return _fotosGet(id); });
+  });
+}
+let _sinLeerFotos218 = null;   // el informe abierto cuyas fotos no se pudieron leer
 function _fotosDel(id){ return _idbHacer('readwrite', function(t){ return t.delete(id); }).catch(function(){}); }
 function _esDato(s){ return typeof s === 'string' && s.indexOf('data:') === 0; }
 function _hayFotosReales(fotos){
@@ -58,7 +65,7 @@ function _fotosAIdb(d, previo){
     Object.keys(d.fotos || {}).forEach(function(pid){ m.fotos[pid] = (d.fotos[pid] || []).map(function(){ return ''; }); });
     return m;
   }
-  if (_restaurandoFotos && previo && previo.fotosEnIdb && previo.id === d.id) return Object.assign({}, d, { fotosEnIdb: true, fotos: previo.fotos });
+  if ((_restaurandoFotos || (_sinLeerFotos218 === d.id && !_hayFotosReales(d.fotos))) && previo && previo.fotosEnIdb && previo.id === d.id) return Object.assign({}, d, { fotosEnIdb: true, fotos: previo.fotos });
   if (!_idbOk || !_hayFotosReales(d.fotos)) return d;
   const copia = {};
   Object.keys(d.fotos).forEach(function(pid){ copia[pid] = (d.fotos[pid] || []).slice(); });
@@ -111,16 +118,20 @@ autoguardar = function(){
 // Dos borradores con el mismo número (el mismo apartamento, el mismo día, rehecho)
 // quedaban los dos «enviados» y el otro perdía sus fotos. Servicios lo hace por id.
 // También sirve para reenviar: la marca se actualiza y se quita «editado después».
-_marcarComoEnviado = function(nro, id){
+// 218: `cambio` dice que lo guardado ya no es lo que viajó (se escribió o se agregó una foto mientras se enviaba): queda como
+// «editado después», con sus fotos, para reenviarlo. `fotos` son las huellas de las que sí viajaron.
+_marcarComoEnviado = function(nro, id, cambio218, fotos){
   try {
     const lista = getSavedReports();
     let cambio = false;
     lista.forEach(function(b){
       if (!b || (id ? b.id !== id : (b.nro !== nro || b.enviado))) return;
       b.enviado = new Date().toLocaleString(); delete b.editadoTras; cambio = true;
+      if (fotos) b.fotosEnviadas = (b.fotosEnviadas || []).concat(fotos).filter(function(x, i, l){ return l.indexOf(x) === i; });
+      if (localStorage.getItem('garmel_actual') === b.id) localStorage.removeItem('garmel_actual');
+      if (cambio218) { b.editadoTras = new Date().toLocaleString(); return; }
       if (b.fotos) Object.keys(b.fotos).forEach(function(pid){ b.fotos[pid] = (b.fotos[pid] || []).map(function(){ return ''; }); });
       delete b.fotosEnIdb;
-      if (localStorage.getItem('garmel_actual') === b.id) localStorage.removeItem('garmel_actual');
     });
     if (cambio) localStorage.setItem('garmel_reports_list', JSON.stringify(lista));
     actualizarContadores();
@@ -147,24 +158,25 @@ function _cartelSegundos(seg){
 }
 _enviarUno = async function(b, clave){
   _motivoEnvio = '';
-  const _t0 = Date.now();
+  const _t0 = Date.now(); let huella = '', enviadas = [];
+  const listo = function(){ _envioListo(b.nro); const x = getSavedReports().find(function(y){ return y && y.id === b.id; });
+    _marcarComoEnviado(b.nro, b.id, !!(x && _huellaEnvio(x) !== _huellaEnvio(b)), enviadas); return true; };
   const latido = setInterval(function(){ _cartelSegundos(Math.round((Date.now() - _t0) / 1000)); }, 1000);
   try {
     if (b && b.fotosEnIdb) {
-      const f = await _fotosGet(b.id).catch(function(){ return null; });
-      if (!f) { _motivoEnvio = 'no se encontraron sus fotos en este teléfono'; return false; }
+      const f = await _fotosGetSeguro(b.id).catch(function(){ return null; });
+      if (!f) { _motivoEnvio = 'no se pudieron leer sus fotos en este teléfono: ábralo con 📂 Editar y envíelo desde ahí'; return false; }
       b = Object.assign({}, b, { fotos: f });
     }
     const fotos = [];
     if (b.fotos) Object.keys(b.fotos).forEach(function(pid){
       (b.fotos[pid] || []).forEach(function(src, fi){ if (_esDato(src)) fotos.push({ nombre: pid + '-' + (fi + 1), dato: src }); });
     });
+    huella = _huellaEnvio(b, fotos); enviadas = fotos.map(function(x){ return _huellaFoto(x.dato); });
     const sector = (typeof SECTOR_POR_CONVENIO !== 'undefined' && SECTOR_POR_CONVENIO[b.convenio]) || 'XX';
     // 184: si el envío anterior de este número se quedó sin respuesta, primero se mira si ya llegó.
-    if (_cortes[b.nro]) {
-      const ya = await _yaArchivado(clave, b.nro, sector, b.torre, undefined, _cortes[b.nro], false);
-      if (ya) { delete _cortes[b.nro]; _marcarComoEnviado(b.nro, b.id); return true; }
-    }
+    const previo = _corteIgual(b.nro, huella);
+    if (previo && await _yaArchivado(clave, b.nro, sector, b.torre, undefined, previo.t, false)) return listo();
     const corte = new AbortController();
     const reloj = setTimeout(function(){ corte.abort(); }, PLAZO_ENVIO_MS);
     let r;
@@ -174,7 +186,7 @@ _enviarUno = async function(b, clave){
                                datos: _sinFotos(b), fotos: fotos }), signal: corte.signal });
     } finally { clearTimeout(reloj); }
     const res = await r.json();
-    if (res.ok) { delete _cortes[b.nro]; _marcarComoEnviado(b.nro, b.id); return true; }
+    if (res.ok) return listo();
     _motivoEnvio = res.error || 'el relevo no lo aceptó';
     return false;
   } catch(e) {
@@ -187,9 +199,9 @@ _enviarUno = async function(b, clave){
       _cartelSegundos(Math.round((Date.now() - _t0) / 1000) + ' s sin respuesta. El relevo puede estar terminando de archivarlo: comprobando…');
       const sector = (typeof SECTOR_POR_CONVENIO !== 'undefined' && SECTOR_POR_CONVENIO[b.convenio]) || 'XX';
       const ya = await _yaArchivado(clave, b.nro, sector, b.torre, undefined, _t0, seRindio);
-      if (ya) { delete _cortes[b.nro]; _marcarComoEnviado(b.nro, b.id); return true; }
+      if (ya) return listo();
     }
-    _cortes[b.nro] = _t0;
+    _anotarCorte(b.nro, _t0, huella);
     _motivoEnvio = seRindio ? 'sin respuesta en ' + _minutosDeEspera() + ' min y todavía no aparece archivado (señal mala); espere unos minutos y reintente'
                             : 'sin conexión: ' + String(e && e.message || e).slice(0, 60);
     return false;
@@ -225,16 +237,20 @@ enviarPendientes = async function(){
       (incompletos.length ? '\n\nNo se envían ' + incompletos.length + ' incompleto(s):\n' + listaIncompletos : '') +
       '\n\n¿Continuar?')) return;
   _tandaEnCurso = true;
-  let bien = 0; const fallos = [];
+  let bien = 0, yaSalieron = 0; const fallos = [];
   try {
-    for (const b of completos) {
-      _cartelEnvio('📤 Enviando ' + (bien + fallos.length + 1) + ' de ' + completos.length + '…\n\nNo cierre esta pantalla ni vuelva a pulsar Enviar.');
+    for (const c of completos) {
+      // 218: se vuelve a leer justo antes de mandarlo. Si ya salió desde otra ventana, o se borró, no se repite.
+      const b = getSavedReports().find(function(x){ return x && x.id === c.id; }) || (c.id ? null : c);
+      if (!b || b.enviado) { yaSalieron++; continue; }
+      _cartelEnvio('📤 Enviando ' + (bien + yaSalieron + fallos.length + 1) + ' de ' + completos.length + '…\n\nNo cierre esta pantalla ni vuelva a pulsar Enviar.');
       if (await _enviarUno(b, clave)) bien++;
       else fallos.push('· ' + (b.nro || 'sin número') + ' — ' + (_motivoEnvio || 'no se pudo'));
     }
   } finally { _cartelEnvio(''); _tandaEnCurso = false; }
   renderSavedList();
   alert('Enviados: ' + bien + '\nCon problemas: ' + fallos.length +
+        (yaSalieron ? '\nYa habían salido desde otra ventana, no se repiten: ' + yaSalieron : '') +
         (fallos.length ? '\n\n' + fallos.join('\n') + '\n\nLos que fallaron siguen guardados y se pueden reintentar.' : '') +
         (incompletos.length ? '\n\nSin enviar por incompletos: ' + incompletos.length : ''));
 };
@@ -290,7 +306,7 @@ loadDraftData = function(index){
       if (i >= 0) index = i;
     }
   } catch(e) {}
-  _bloqueoGuardado = false;
+  _bloqueoGuardado = false; _sinLeerFotos218 = null;
   _restaurandoFotos = true;
   const r = _loadDraftDataBase153.call(this, index);
   _restaurandoFotos = false;
@@ -300,11 +316,12 @@ loadDraftData = function(index){
     // Las fotos que están en IndexedDB.
     if (d.fotosEnIdb) {
       _restaurandoFotos = true;
-      _fotosListas = _fotosGet(d.id).then(function(f){
-        if (!f) { showToast('⚠️ No se encontraron las fotos de este informe en el teléfono.', 'err'); return; }
+      const sinFotos = function(){ if (_idEnEdicion === d.id) _sinLeerFotos218 = d.id; showToast('⚠️ No se pudieron leer las fotos de este informe en el teléfono. Antes de enviarlo se le va a preguntar.', 'err'); };
+      _fotosListas = _fotosGetSeguro(d.id).then(function(f){
+        if (!f) { sinFotos(); return; }
         Object.keys(f).forEach(function(pid){ (f[pid] || []).forEach(function(src, fi){ if (_esDato(src)) _pintarFoto(pid, fi, src); }); });
         _fotosGuardadasDe = d.id; _fotosSucias = false;
-      }).catch(function(){}).then(function(){ _restaurandoFotos = false; clearTimeout(_tempAutoguardado); _hayCambiosSinGuardar = false; });
+      }).catch(sinFotos).then(function(){ _restaurandoFotos = false; clearTimeout(_tempAutoguardado); _hayCambiosSinGuardar = false; });
     }
     // Punto 9: lo que vino de la visita anterior y no se revisó sigue marcado.
     Object.keys(d.partidas || {}).forEach(function(pid){
@@ -324,7 +341,14 @@ function _huellaInforme(b){
   // «Actividades» (162) entra solo si tiene algo: así los informes enviados antes de que existiera el campo
   // conservan su huella y no aparecen como «editados».
   return JSON.stringify([b.partidas, b.fotobs, b.obs_general, b.obs_sp, b.estatus, b.noInspeccionados, b.piso, b.apto, b.fecha,
-                         b.inspectores, b.residentes, b.agentes].concat(b.actividades ? [b.actividades] : []));
+                         b.inspectores, b.residentes, b.agentes].concat(b.actividades ? [b.actividades] : [])
+                         .concat(b.obsAptosGen ? ['aptosgen', b.obsAptosGen] : []));   // 218: el pie de las fotos generales, igual que «Actividades»
+}
+// 218: una foto agregada a un informe ya enviado, sin tocar nada más, se descartaba al guardar. Es nueva la que está en pantalla y
+// no es de las que viajaron (al enviar se anotan sus huellas; las enviadas ya no vuelven a la pantalla al abrir el informe).
+function _fotoNueva218(b, enviado){
+  const si = (enviado && enviado.fotosEnviadas) || [];
+  return Object.keys((b && b.fotos) || {}).some(function(pid){ return (b.fotos[pid] || []).some(function(s){ return _esDato(s) && si.indexOf(_huellaFoto(s)) < 0; }); });
 }
 const _renderSavedListBase153 = renderSavedList;
 renderSavedList = function(){
@@ -342,6 +366,13 @@ renderSavedList = function(){
     if (bt) bt.textContent = '🔁 Reenviar';
   });
   return r;
+};
+// 218: si las fotos del informe abierto no se pudieron leer, enviarlo sin decirlo lo daba por completo.
+const _enviarAlRelevoBase218 = enviarAlRelevo;
+enviarAlRelevo = async function(){
+  if (_sinLeerFotos218 && _sinLeerFotos218 === _idEnEdicion &&
+      !confirm('⚠️ Las fotos de este informe no se pudieron leer en este teléfono.\n\nAceptar: enviarlo SIN esas fotos.\nCancelar: dejarlo pendiente. Cierre la app, ábrala de nuevo e inténtelo otra vez.')) return;
+  return _enviarAlRelevoBase218.apply(this, arguments);
 };
 sendSavedDirect = async function(index){
   const b = getSavedReports()[index];

@@ -1413,3 +1413,17 @@ T-13; `e17` ahora comprueba con el historial real de la D-08 que los A07 caen en
 `t124`, `t138`, `t139`. **Desactualizadas desde la v216, no por este cambio:** `e10` (QC17a), `e13` (E13-1) y `e21` (N8)
 esperan 4 apartamentos en la PB de Ezequiel Zamora y son 2 (PB1 y PB2); `t114` (8) depende de la fecha simulada de octubre.
 Corridas en tanda, una deja la página sucia para las siguientes: correr cada una con la página recién cargada.
+
+## 23-dic-2026 · «Enviado», «guardado» y «borrar» dicen la verdad: `t143` y `t144` (v218)
+
+De la auditoría de diciembre. Ocho casos en que la app decía algo que no era: (1) tras un corte de señal, la corrección
+reenviada quedaba «enviada» sin viajar; (2) lo escrito mientras se enviaba, igual; (3) una foto agregada sola a un informe de
+obra ya enviado se descartaba; (4) en servicios, SHA y urbanismo, si el relevo contestaba que no pudo, el informe se daba por
+enviado con solo encontrar su archivo de datos, y las fotos que no se podían leer se omitían sin decirlo; (5) con la memoria
+llena decía «guardado»; (6) «Borrar» iba por posición en la lista; (7) dos ventanas mandaban la misma tanda (64 repetidos el
+2-dic, T-50 y T-51); (8) la planilla abría con la fecha de otro día sin avisar (20 informes de la T-19 del 22-dic con fecha 15-dic).
+
+`t143` es de obra (13) y `t144` de los otros tres (8). La v217 falla 10 de 13 en la primera y 7 de 8 en la segunda (servicios).
+`t91` (4) armaba lo archivado con una hora de guardado que no era la que viajó: ahora usa la del intento.
+El foco del lote es el teléfono: si el relevo se cae a mitad de las fotos y la respuesta tampoco llega, el teléfono no puede
+saber que faltan. Eso se arregla en el relevo y queda pendiente.

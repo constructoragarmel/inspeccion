@@ -322,6 +322,16 @@
     if (!(d.estatus || []).filter(Boolean).length) falta.push('el estatus de la obra');
     if (falta.length) { alert('Para abrir la planilla, primero elija en la cabecera ' + falta.join(', ') + '. Se ponen una sola vez y valen para todos los apartamentos.'); return; }
     if (d.fecha > HOY()) { alert('La fecha de la cabecera es futura (' + fechaLarga(d.fecha) + '). Corríjala antes de abrir la planilla.'); return; }
+    // 218 (23-dic-2026): la planilla toma la fecha de la cabecera para TODOS sus informes. Si quedó la de otro día (20 informes de la
+    // T-19 guardados el 22-dic salieron con fecha 15-dic), se pregunta una vez, como al elegirla (192); la ya confirmada no se repite.
+    if (d.fecha < HOY() && !(typeof _fechasOk192 !== 'undefined' && _fechasOk192[d.fecha])) {
+      if (!confirm('📅 La cabecera dice ' + fechaLarga(d.fecha) + ', y hoy es ' + fechaLarga(HOY()) + '.\n\nTodos los informes que guarde desde la planilla van a salir con la fecha del ' + fechaLarga(d.fecha) + '.\n\nAceptar: la visita fue ese día.\nCancelar: corregir la fecha.')) {
+        const f = document.getElementById('fecha'); if (f) { try { f.scrollIntoView({ block: 'center' }); f.focus(); } catch (e) {} }
+        if (typeof showToast === 'function') showToast('📅 Cambie la «Fecha de inspección» y vuelva a abrir la planilla.', 'ok');
+        return;
+      }
+      if (typeof _fechasOk192 !== 'undefined') _fechasOk192[d.fecha] = true;
+    }
     prepararLista();
     // La cabecera se usa tal cual en cada informe: lo que es de otro informe (el de torre, una copia) no viaja.
     ['obsAptosGen', 'copiadoDe', 'fotos', 'fotobs', 'enviado', 'editadoTras', 'oficina', 'definitiva', 'fotosEnIdb', 'repetidoDe', 'separadoDe', 'planilla', 'uso'].forEach(function(c){ delete d[c]; });
@@ -355,6 +365,8 @@
     refrescar();
     otroDia();
   };
+  // 218: la fecha de la visita, a la vista cuando no es la de hoy: en la cabecera de la planilla y al revisar.
+  function otraFecha(){ return P && P.cab.fecha < HOY() ? ' <span class="pl-otrafecha">⚠️ no es hoy</span>' : ''; }
   // Cambios sin guardar de otra visita (2-nov-2026): el borrador de la torre quedó con casillas de una visita de otro día y la
   // cabecera dice otra fecha. Sin preguntar, saldrían con la fecha de hoy. Se pregunta una vez: seguir con ellos o descartarlos.
   function otroDia(){
@@ -406,7 +418,7 @@
     raiz.innerHTML =
       '<div class="pl-top"><div class="pl-fila"><button type="button" class="pl-volver" id="pl-volver" title="Volver al formulario">← Formulario</button>' +
       '<div class="pl-tit"><b>📋 Planilla de avance</b><span>' + esc(P.sector) + ' · ' + esc(P.torre) + ' · ' + esc(P.cab.empresa || '') + '</span></div></div>' +
-      '<div class="pl-cab">Visita del <b>' + esc(fechaLarga(P.cab.fecha)) + '</b> · ' + esc((P.cab.inspectores || []).join(', ')) + ' · ' + esc((P.cab.estatus || []).join(', ')) + ' <span class="pl-nota">(se cambian en el formulario)</span></div>' +
+      '<div class="pl-cab">Visita del <b>' + esc(fechaLarga(P.cab.fecha)) + '</b>' + otraFecha() + ' · ' + esc((P.cab.inspectores || []).join(', ')) + ' · ' + esc((P.cab.estatus || []).join(', ')) + ' <span class="pl-nota">(se cambian en el formulario)</span></div>' +
       '<nav class="pl-tabs" role="tablist">' +
       '<button type="button" role="tab" data-v="tel" title="Para llenar en obra, en el teléfono">📱 Obra</button><button type="button" role="tab" data-v="tabla" title="Para pasar la hoja en la computadora">💻 Oficina</button>' +
       '<button type="button" role="tab" data-v="imp">🖨 Imprimir</button><button type="button" role="tab" data-v="guia">📖 Guía</button></nav></div>' +
@@ -815,7 +827,7 @@
     if (vista === 'tabla') { const e = document.getElementById('pl-pasa'); if (e && P.impresa && !P.pasa) e.classList.add('err'); }
     const lista = getSavedReports();
     ponerAlDiaDelTelefono();
-    let h = '<h3>Se guardarían ' + r.ks.length + ' informe' + (r.ks.length === 1 ? '' : 's') + '</h3><p class="pl-sub">Uno por apartamento que cambió, con la cabecera del formulario (' + esc(fechaLarga(P.cab.fecha)) + ', ' + esc((P.cab.inspectores || []).join(', ')) + ')' + (P.pasa ? '; la pasó ' + esc(P.pasa) : '') + '. Quedan en «Informes» para enviar.</p>';
+    let h = '<h3>Se guardarían ' + r.ks.length + ' informe' + (r.ks.length === 1 ? '' : 's') + '</h3><p class="pl-sub">Uno por apartamento que cambió, con la cabecera del formulario (<b>' + esc(fechaLarga(P.cab.fecha)) + '</b>' + otraFecha() + ', ' + esc((P.cab.inspectores || []).join(', ')) + ')' + (P.pasa ? '; la pasó ' + esc(P.pasa) : '') + '. Quedan en «Informes» para enviar.</p>';
     if (falta.length) h += '<div class="pl-faltan">Antes de guardar falta ' + falta.join('; ') + '.</div>';
     let choques = 0, correcciones = 0;
     r.ks.forEach(function(k){
@@ -963,6 +975,7 @@
     '#planilla .pl-volver{flex:0 0 auto;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;font-weight:700;font-size:14px}',
     '#planilla .pl-tit{display:flex;flex-direction:column;line-height:1.2;min-width:0}#planilla .pl-tit b{font-size:17px}#planilla .pl-tit span{font-size:12.5px;opacity:.85}',
     '#planilla .pl-cab{font-size:13px;margin:6px 0 4px;opacity:.95}#planilla .pl-nota{opacity:.7}',
+    '#planilla .pl-otrafecha{display:inline-block;background:#fef3c7;color:#78350f;border-radius:6px;padding:1px 7px;font-weight:700;opacity:1}',
     '#planilla .pl-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-top:4px}',
     '#planilla .pl-tabs button{flex:0 0 auto;min-height:44px;padding:0 11px;border-radius:22px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font-weight:700;font-size:15px}',
     '#planilla .pl-tabs button[aria-selected="true"]{background:#fff;color:#1a237e}',

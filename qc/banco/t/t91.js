@@ -63,7 +63,7 @@ await nuevo(); await cabecera(2); contestar(); guardar(false); const d4 = lista(
 await Q.relevo({ perder: true, colgar: 5 });
 await mandar();
 await Q.relevo({ perder: false, colgar: 0 }); await esperar(2000);
-const sobre = sobreDe(d4, 'qc', {});
+const sobre = sobreDe(d4, 'qc', {}); sobre.datos.guardado = _cortes[d4.nro].g;   // 218: la hora de lo que se intentó mandar (Enviar vuelve a guardar antes)
 await fetch('http://127.0.0.1:8776/exec', { method: 'POST', body: JSON.stringify(sobre) });   // «llega tarde» sin pasar por el formulario
 const antes4 = (await Q.envios()).length;
 const r4 = await mandar();

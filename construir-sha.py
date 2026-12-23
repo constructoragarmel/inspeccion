@@ -363,10 +363,10 @@ J = sustituir(J, "    document.getElementById('estatus').value = d.estatus || ''
                  "    verRechazo();\n"
                  "    pintarFotos(document.getElementById('fotos-general'), (d.fotosGenerales || []).map(f => f.dato ? f : { pie: f.pie, dato: f.enDrive ? '' : '\u2026' }));\n"
                  "    document.getElementById('obs_general').value = d.obs_general || '';", "19f· abrir: cierre completo")
-J = sustituir(J, "        pintarFotos(fila.querySelector('.fotos'), (a.fotos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : datos[k] || '') })));\n      });\n    });",
-                 "        pintarFotos(fila.querySelector('.fotos'), (a.fotos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : datos[k] || '') })));\n      });\n"
+J = sustituir(J, "        pintarFotos(fila.querySelector('.fotos'), (a.fotos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : datos[k] || '✗') })));\n      });\n    });",
+                 "        pintarFotos(fila.querySelector('.fotos'), (a.fotos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : datos[k] || '✗') })));\n      });\n"
                  "      const dg = grupos['general'] || [];\n"
-                 "      pintarFotos(document.getElementById('fotos-general'), (d.fotosGenerales || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : dg[k] || '') })));\n    });", "19g· abrir: imágenes generales")
+                 "      pintarFotos(document.getElementById('fotos-general'), (d.fotosGenerales || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : dg[k] || '✗') })));\n    });", "19g· abrir: imágenes generales")
 # 19h · Vaciar y el desplegable del rechazo.
 J = sustituir(J, "  ['empresa','residente','obs_general'].forEach(id => document.getElementById(id).value = '');",
                  "  ['empresa','residente','obs_general','accion','accion_det'].forEach(id => document.getElementById(id).value = '');\n"
@@ -520,8 +520,8 @@ J = sustituir(J, "      x.fotosGenerales = (x.fotosGenerales || []).map(soltar);
                  "      x.fotosGenerales = (x.fotosGenerales || []).map(soltar);\n      (x.incidencias || []).forEach(k => { k.fotos = (k.fotos || []).map(soltar); });", "20g· al enviar se sueltan")
 J = sustituir(J, "    pintarFotos(document.getElementById('fotos-general'), (d.fotosGenerales || []).map(f => f.dato ? f : { pie: f.pie, dato: f.enDrive ? '' : '\u2026' }));\n",
                  "    pintarFotos(document.getElementById('fotos-general'), (d.fotosGenerales || []).map(f => f.dato ? f : { pie: f.pie, dato: f.enDrive ? '' : '\u2026' }));\n    (d.incidencias || []).forEach(x => { addIncidencia(x); if (x.heredado){ const f = document.querySelector('#filas-inc .fila-inc:last-child'); f.classList.add('heredado'); f.dataset.heredado = x.heredado; } });\n", "20h· abrir: incidencias")
-J = sustituir(J, "      pintarFotos(document.getElementById('fotos-general'), (d.fotosGenerales || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : dg[k] || '') })));\n",
-                 "      pintarFotos(document.getElementById('fotos-general'), (d.fotosGenerales || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : dg[k] || '') })));\n      [...document.querySelectorAll('#filas-inc .fila-inc')].forEach((f, i) => { const x = (d.incidencias || [])[i]; if (!x) return; const dx = grupos['inc:' + i] || [];\n        pintarFotos(f.querySelector('.fotos'), (x.fotos || []).map((ft, k) => ({ pie: ft.pie, dato: ft.dato || (ft.enDrive ? '' : dx[k] || '') }))); });\n", "20i· abrir: imágenes de incidencias")
+J = sustituir(J, "      pintarFotos(document.getElementById('fotos-general'), (d.fotosGenerales || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : dg[k] || '✗') })));\n",
+                 "      pintarFotos(document.getElementById('fotos-general'), (d.fotosGenerales || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : dg[k] || '✗') })));\n      [...document.querySelectorAll('#filas-inc .fila-inc')].forEach((f, i) => { const x = (d.incidencias || [])[i]; if (!x) return; const dx = grupos['inc:' + i] || [];\n        pintarFotos(f.querySelector('.fotos'), (x.fotos || []).map((ft, k) => ({ pie: ft.pie, dato: ft.dato || (ft.enDrive ? '' : dx[k] || '✗') }))); });\n", "20i· abrir: imágenes de incidencias")
 J = sustituir(J, "    fila.classList.add('heredado'); fila.dataset.heredado = a.heredado || e.nro;\n  });\n  actualizarCuentas(); marcar();\n}",
                  "    fila.classList.add('heredado'); fila.dataset.heredado = a.heredado || e.nro;\n  });\n  (e.incidencias || []).filter(x => x.estado !== 'Cerrada').forEach(x => {\n    addIncidencia(Object.assign({}, x, { fotos: [] }));\n    const f = document.querySelector('#filas-inc .fila-inc:last-child');\n    f.classList.add('heredado'); f.dataset.heredado = x.heredado || e.nro;\n  });\n  actualizarCuentas(); marcar();\n}", "20j· vuelven las abiertas y en seguimiento")
 J = sustituir(J, "  document.querySelectorAll('#filas-apto .fila-apto.heredado').forEach(f => f.remove());",
@@ -651,7 +651,7 @@ J = sustituir(J, "    (d.incidencias || []).forEach(x => { addIncidencia(x); if 
                  "    (d.incidencias || []).forEach(x => { addIncidencia(x); if (x.heredado){", "21j· abrir: obstáculos")
 J = sustituir(J, "      [...document.querySelectorAll('#filas-inc .fila-inc')].forEach((f, i) => { const x = (d.incidencias || [])[i]; if (!x) return; const dx = grupos['inc:' + i] || [];",
                  "      const dob = grupos['obst'] || [];\n"
-                 "      pintarFotos(document.getElementById('fotos-obst'), (d.fotosObstaculos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : dob[k] || '') })));\n"
+                 "      pintarFotos(document.getElementById('fotos-obst'), (d.fotosObstaculos || []).map((f, k) => ({ pie: f.pie, dato: f.dato || (f.enDrive ? '' : dob[k] || '✗') })));\n"
                  "      [...document.querySelectorAll('#filas-inc .fila-inc')].forEach((f, i) => { const x = (d.incidencias || [])[i]; if (!x) return; const dx = grupos['inc:' + i] || [];", "21k· abrir: imágenes de obstáculos")
 J = sustituir(J, "    f.classList.add('heredado'); f.dataset.heredado = x.heredado || e.nro;\n  });\n  actualizarCuentas(); marcar();\n}",
                  "    f.classList.add('heredado'); f.dataset.heredado = x.heredado || e.nro;\n  });\n"
