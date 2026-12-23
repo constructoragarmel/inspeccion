@@ -35,7 +35,7 @@ ok('1 · Sin torre, inspector ni estatus no abre y dice qué falta', /la torre/.
 // ── 2 ──
 await cabecera();
 const bp = $('#btn-planilla');
-ok('2a · El botón «📋 Planilla de la torre» está junto al ámbito', !!bp && bp.previousElementSibling && bp.previousElementSibling.id === 'btnAmbEstr');
+ok('2a · El botón «📋 Planilla de la torre» es lo primero del formulario (v219)', !!bp && bp.parentElement.matches('.meta-card') && !bp.previousElementSibling);
 tap(bp); await hasta(() => E().P && E().P.origenPrev === 'del archivo', 8000); await esperar(200);
 _plIr({ vista: 'tel', piso: 3, hitoSel: 'hito_servicios' }); await esperar(100);
 ok('2b · Abre con lo del archivo en gris: PB1 y PB2 y del 1 al 15 × 4 = 62 (el archivo llega al 12), y 3.01 de P03 A1 dice 50', E().P.pisoMin === 0 && E().P.pisos === 15 && E().P.aptos.length === 62 && celda('P03AA1', '3.01') && celda('P03AA1', '3.01').textContent.trim() === '50', E().P.pisos + ' pisos · ' + E().P.aptos.length + ' · ' + (celda('P03AA1', '3.01') || {}).textContent);

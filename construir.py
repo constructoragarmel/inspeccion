@@ -9713,9 +9713,11 @@ ANTES_DE_ENVIAR_JS = open(os.path.join(RAIZ, "comun", "antes_de_enviar.js"), enc
 PANTALLA_ENCENDIDA_JS = open(os.path.join(RAIZ, "comun", "pantalla_encendida.js"), encoding="utf-8").read()
 # 218 · Un solo envío a la vez aunque haya dos ventanas (23-dic-2026): comun/un_envio_a_la_vez.js, el último de todos.
 UN_ENVIO_JS = open(os.path.join(RAIZ, "comun", "un_envio_a_la_vez.js"), encoding="utf-8").read()
+# 219 · La versión en cada informe, la fecha en grande y un nombre para cada control: comun/experiencia.js.
+EXPERIENCIA_JS = open(os.path.join(RAIZ, "comun", "experiencia.js"), encoding="utf-8").read()
 s = sustituir(s,
  "if ('serviceWorker' in navigator) {\n  window.addEventListener('load', function(){\n    navigator.serviceWorker.register('sw.js')",
- ANTES_DE_ENVIAR_JS + "\n" + PANTALLA_ENCENDIDA_JS + "\n" + UN_ENVIO_JS + "\nif ('serviceWorker' in navigator) {\n  window.addEventListener('load', function(){\n    navigator.serviceWorker.register('sw.js')",
+ ANTES_DE_ENVIAR_JS + "\n" + PANTALLA_ENCENDIDA_JS + "\n" + UN_ENVIO_JS + "\nconst APP_VERSION = '" + VERSION + "';\n" + EXPERIENCIA_JS + "\nif ('serviceWorker' in navigator) {\n  window.addEventListener('load', function(){\n    navigator.serviceWorker.register('sw.js')",
  "192· fecha que no es hoy, apartamento a medias y nada medido · 193· pantalla encendida al enviar")
 
 # ── 194. «Ver PDF» en el buscador de informes, sin traerlo al formulario (27-oct-2026) ───────────────────────────────
@@ -9955,6 +9957,14 @@ s = sustituir(s,
  "      _b.editadoTras ? '⚠️ Lo que cambió después de enviarlo NO se ha enviado y se pierde. En Drive queda la versión de antes.' :\n"
  "      'Ya se envió: en Drive queda.'))) return;\n",
  "218d· «Borrar» dice cuál")
+
+# ── 219. La planilla, primero (23-dic-2026) ─────────────────────────────────
+# «Guardar y otro apto» era el botón destacado y casi nadie lo usa; ahora destaca «Planilla de la torre», arriba
+# (comun/planilla.js). La barra no cambia de orden ni de tamaño: solo de color. Y la descripción de una fila agregada se
+# escapa: con comillas (tubo de 1/2") se cortaba al abrir el informe.
+s = sustituir(s, ".hbtn-nuevo{background:#1565c0;color:#fff;border-color:#64b5f6}",
+              ".hbtn-nuevo{background:#e8eaf6;color:#1a237e;border-color:#c5cae9}", "219a· «Guardar y otro apto» deja de ser el destacado")
+s = sustituir(s, 'id="desc_${rid}" value="${customDesc}"', 'id="desc_${rid}" value="${_txt(customDesc)}"', "219b· la descripción con comillas no se corta")
 
 open(SALIDA, "w", encoding="utf-8").write(s)
 

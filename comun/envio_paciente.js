@@ -41,7 +41,7 @@ function _huellaTexto(t, paso){
 function _huellaFoto(dato){ dato = String(dato || ''); return dato.length.toString(36) + '.' + _huellaTexto(dato, Math.max(1, Math.floor(dato.length / 4000))); }
 // Lo que cambia solo, sin que nadie corrija nada, no cuenta: la hora de guardado, las marcas de envío, el número y el orden de las
 // claves. Lo vacío tampoco: un informe recién abierto trae '' donde el guardado no trae nada.
-const _NO_CUENTA_218 = { id: 1, nro: 1, timestamp: 1, guardado: 1, enviado: 1, editadoTras: 1, fotosDB: 1, fotosEnIdb: 1, fotosEnviadas: 1, uso: 1, planilla: 1 };
+const _NO_CUENTA_218 = { id: 1, nro: 1, timestamp: 1, guardado: 1, enviado: 1, editadoTras: 1, fotosDB: 1, fotosEnIdb: 1, fotosEnviadas: 1, uso: 1, planilla: 1, app: 1 };
 function _huellaEnvio(d, fotos){
   const limpio = function(v){
     if (Array.isArray(v)) { const l = v.map(function(x){ const y = limpio(x); return y === undefined ? null : y; }); while (l.length && l[l.length - 1] === null) l.pop(); return l.length ? l : undefined; }

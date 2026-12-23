@@ -22,6 +22,8 @@ a.tarjeta:active{background:#eef2ff}
 .tarjeta.apagada{opacity:.55;background:#f8fafc}
 .tarjeta.mapa{border-style:dashed;border-color:#9fa8da;background:#f8f9ff;margin-top:20px}
 .tarjeta.compilado{border-style:solid;border-color:#1565c0;background:#eef2ff}
+.tarjeta.planilla{background:#1f6f8b;border-color:#1f6f8b}.tarjeta.planilla h2{font-size:19px;color:#fff}.tarjeta.planilla .sub{color:#fff;font-size:14px}
+a.tarjeta.planilla:active{background:#185a71}
 .tarjeta.mapa+.tarjeta.mapa{margin-top:0}
 .tarjeta h2{margin:0;font-size:16px;font-weight:700;color:var(--azul)}
 .tarjeta .sub{margin-top:4px;font-size:13px;color:#64748b}
@@ -64,7 +66,11 @@ a.tarjeta:focus-visible,div.tarjeta:focus-visible{outline:3px solid #1565c0;outl
 </header>
 <main>
   <div id="prueba"></div>
-  <div class="estado" id="estado">Comprobando este teléfono…</div>
+  <div class="estado" id="estado" role="status">Comprobando este teléfono…</div>
+  <a class="tarjeta planilla" id="tarjeta-planilla" href="inspeccion.html?planilla=1">
+    <h2>📋 Planilla de la torre</h2>
+    <div class="sub">El avance de varios apartamentos a la vez</div>
+  </a>
   <div id="lista"></div>
   <a class="tarjeta mapa compilado" id="tarjeta-compilado" href="compilado.html">
     <h2>Compilado de la semana</h2>
@@ -78,7 +84,7 @@ a.tarjeta:focus-visible,div.tarjeta:focus-visible{outline:3px solid #1565c0;outl
     <div class="txt"><b>Tener la app en el teléfono</b><br>Queda con su ícono en la pantalla de inicio y abre sin señal. Es lo mismo que buscar «Instalar aplicación» en el menú de Chrome.</div>
     <button type="button" id="btn-instalar" onclick="instalarApp()">Instalar en el teléfono</button>
   </div>
-  <div class="pie">● <span id="conexion">en línea</span> · v218</div>
+  <div class="pie">● <span id="conexion">en línea</span> · v219</div>
 </main>
 
 <script>
@@ -177,7 +183,8 @@ function verClave(){
   const inp = document.getElementById('clave-menu');
   const oculta = inp.type === 'password';
   inp.type = oculta ? 'text' : 'password';
-  document.getElementById('btn-ojo').textContent = oculta ? '🙈' : '👁';
+  const ojo = document.getElementById('btn-ojo');
+  ojo.textContent = oculta ? '🙈' : '👁'; ojo.title = oculta ? 'Ocultar la clave' : 'Ver la clave'; ojo.setAttribute('aria-label', ojo.title);
   inp.focus();
 }
 
@@ -226,12 +233,13 @@ function pintar(){
     : '⚠️ Este teléfono <b>todavía no está configurado</b>: se llenan informes igual, ' +
       'pero no se pueden enviar. ' + (window.__avisoClave || 'Escriba la clave que le dieron en la oficina:') +
       '<div class="clave-fila">' +
-      '<div class="clave-caja"><input type="password" id="clave-menu" placeholder="Clave de envío" autocomplete="off" ' +
+      '<div class="clave-caja"><input type="password" id="clave-menu" placeholder="Clave de envío" aria-label="Clave de envío" autocomplete="off" ' +
       'autocapitalize="off" spellcheck="false" inputmode="text">' +
       '<button type="button" class="ojo" id="btn-ojo" onclick="verClave()" title="Ver la clave" aria-label="Ver la clave">👁</button></div>' +
       '<button type="button" id="btn-clave" onclick="configurarClave()">Guardar</button></div>' +
-      '<div id="clave-msg" class="clave-msg"></div>';
+      '<div id="clave-msg" class="clave-msg" role="status"></div>';
 
+  document.getElementById('tarjeta-planilla').href = 'inspeccion.html?planilla=1' + (ESPRUEBA ? '&prueba=1' : '');
   document.getElementById('tarjeta-mapa').href = 'mapa.html' + QUERY;
   document.getElementById('tarjeta-compilado').href = 'compilado.html' + QUERY;
   const cont = document.getElementById('lista');

@@ -1182,7 +1182,7 @@ function _huellaInforme(x){
   const ord = v => Array.isArray(v) ? v.map(ord)
               : (v && typeof v === 'object') ? Object.keys(v).sort().reduce((o, k) => (o[k] = ord(v[k]), o), {})
               : v;
-  const c = Object.assign({}, x); delete c.guardado; delete c.enviado; delete c.editadoTras; delete c.fotosDB;
+  const c = Object.assign({}, x); delete c.guardado; delete c.enviado; delete c.editadoTras; delete c.fotosDB; delete c.app;
   return JSON.stringify(ord(c));
 }
 function guardar(avisar){
@@ -2251,6 +2251,9 @@ JS = JS.replace(_ANCLA_SW, PANTALLA_ENCENDIDA_JS + "\n" + _ANCLA_SW)
 # 218 · Un solo envío a la vez aunque haya dos ventanas (obra, cambio 218): comun/un_envio_a_la_vez.js, envuelve a los de arriba.
 UN_ENVIO_JS = open(os.path.join(RAIZ, "comun", "un_envio_a_la_vez.js"), encoding="utf-8").read()
 JS = JS.replace(_ANCLA_SW, UN_ENVIO_JS + "\n" + _ANCLA_SW)
+# 219 · La versión en cada informe, la fecha en grande y un nombre para cada control (obra, cambio 219): comun/experiencia.js.
+EXPERIENCIA_JS = open(os.path.join(RAIZ, "comun", "experiencia.js"), encoding="utf-8").read()
+JS = JS.replace(_ANCLA_SW, "const APP_VERSION = '" + VERSION + "';\n" + EXPERIENCIA_JS + "\n" + _ANCLA_SW)
 # Y «📄 Ver PDF» en el buscador de informes, sin traerlo al formulario (Diego Orta, 27-oct-2026; obra, cambio 194):
 # comun/ver_pdf.js, después de oficina_copiar_motor.js, cuyo _oficinaPintar envuelve.
 VER_PDF_JS = open(os.path.join(RAIZ, "comun", "ver_pdf.js"), encoding="utf-8").read()

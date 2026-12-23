@@ -1427,3 +1427,20 @@ llena decía «guardado»; (6) «Borrar» iba por posición en la lista; (7) dos
 `t91` (4) armaba lo archivado con una hora de guardado que no era la que viajó: ahora usa la del intento.
 El foco del lote es el teléfono: si el relevo se cae a mitad de las fotos y la respuesta tampoco llega, el teléfono no puede
 saber que faltan. Eso se arregla en el relevo y queda pendiente.
+
+## 23-dic-2026 · Entrar directo a la planilla, la fecha en grande, la versión y los nombres: `t145` y `t146` (v219)
+
+Tercer grupo de la auditoría de diciembre. De los 3.034 informes de apartamento, 3.024 salieron de la planilla, y para abrirla
+había que bajar pantalla y media.
+
+- **Planilla.** El menú lleva «📋 Planilla de la torre» (`inspeccion.html?planilla=1`): una hoja pide sector, torre, inspector y
+  estatus, con la fecha en grande, y la abre. Propone el sector y el inspector de la última vez; la torre, a propósito, no. Si
+  había un informe a medias no lo abre ni lo toca (sigue en Informes y se recupera al abrir el formulario); si había una planilla
+  a medias, abre esa. En el formulario el mismo botón va arriba, y «Guardar y otro apto» deja de ser el destacado.
+- **Fecha.** Escrita completa bajo la casilla en los cuatro, y en la cabecera de la planilla: «· hoy» o «⚠️ no es hoy».
+- **Versión.** Viaja en `datos.app` y queda en el archivo de datos de Drive. No cuenta para saber si un informe cambió.
+- **Nombres para lectores de pantalla.** `comun/experiencia.js` les pone nombre a los controles: «B, conforme · Tabiquería interior» y no «B». No
+  se dice todavía cuál está marcado (`aria-pressed`).
+- La descripción de una fila agregada en obra se cortaba en la primera comilla (tubo de 1/2") al redibujarla.
+
+`t145` es de obra (15) y `t146` de los otros tres (5).

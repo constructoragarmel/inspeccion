@@ -13,6 +13,7 @@
   const iso = function(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   const HOY = function(){ return iso(new Date()); };
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const diaSemana = function(f){ const p = String(f || '').split('-'); return p.length === 3 ? ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(+p[0], +p[1] - 1, +p[2]).getDay()] : ''; };
   const fechaLarga = function(f){ const p = String(f || '').split('-'); return p.length === 3 ? (+p[2]) + '-' + MESES[+p[1] - 1] + '-' + p[0] : String(f || ''); };
   const CORTO = { hito_cerramientos: 'Cerramientos', hito_servicios: 'Servicios', hito_acabados: 'Acabados', hito_puertas: 'Puertas',
                   hito_ventanas: 'Ventanas', hito_acc_sanitarios: 'Sanitarios', hito_acc_electricos: 'Eléctricos', hito_pruebas: 'Pruebas' };
@@ -344,7 +345,7 @@
     VISTA.forEach(function(h){ if (!(h.id in enPapel)) enPapel[h.id] = true; });
     if (!VISTA.some(function(h){ return h.id === hitoSel; })) hitoSel = VISTA[0].id;   // al abrir, siempre una pestaña de las que se ven
     vista = innerWidth >= 900 ? 'tabla' : 'tel';
-    montar(); entrarAlHistorial(); anotarAbierta();
+    yaAbrio(d); montar(); entrarAlHistorial(); anotarAbierta();
     pintarCargando();
     // Primero lo guardado (sirve sin señal) y se puede trabajar ya; el archivo, si contesta, lo pone al día.
     let guardado = null; try { guardado = JSON.parse(localStorage.getItem('garmel_planilla_prev_' + P.sector + '|' + P.torre) || 'null'); } catch (e) {}
@@ -418,7 +419,7 @@
     raiz.innerHTML =
       '<div class="pl-top"><div class="pl-fila"><button type="button" class="pl-volver" id="pl-volver" title="Volver al formulario">← Formulario</button>' +
       '<div class="pl-tit"><b>📋 Planilla de avance</b><span>' + esc(P.sector) + ' · ' + esc(P.torre) + ' · ' + esc(P.cab.empresa || '') + '</span></div></div>' +
-      '<div class="pl-cab">Visita del <b>' + esc(fechaLarga(P.cab.fecha)) + '</b>' + otraFecha() + ' · ' + esc((P.cab.inspectores || []).join(', ')) + ' · ' + esc((P.cab.estatus || []).join(', ')) + ' <span class="pl-nota">(se cambian en el formulario)</span></div>' +
+      '<div class="pl-cab"><span class="pl-fecha">Visita del <b>' + esc(diaSemana(P.cab.fecha) + ' ' + fechaLarga(P.cab.fecha)) + '</b>' + (P.cab.fecha === HOY() ? ' · hoy' : otraFecha()) + '</span>' + esc((P.cab.inspectores || []).join(', ')) + ' · ' + esc((P.cab.estatus || []).join(', ')) + ' <span class="pl-nota">(se cambian en el formulario)</span></div>' +
       '<nav class="pl-tabs" role="tablist">' +
       '<button type="button" role="tab" data-v="tel" title="Para llenar en obra, en el teléfono">📱 Obra</button><button type="button" role="tab" data-v="tabla" title="Para pasar la hoja en la computadora">💻 Oficina</button>' +
       '<button type="button" role="tab" data-v="imp">🖨 Imprimir</button><button type="button" role="tab" data-v="guia">📖 Guía</button></nav></div>' +
@@ -446,7 +447,9 @@
   window.cerrarPlanilla = cerrarPlanilla;
   // Al abrir la app: si quedó la nota y la planilla de esa torre tiene casillas sin guardar, se rehace la cabecera y se reabre en el
   // mismo piso y pestaña. Si mientras tanto se recuperó un informe del formulario, no se le pisa la cabecera: solo se avisa.
-  async function retomar(){
+  async function retomar(){ if (retomando) return; retomando = true; try { return await _retomar(); } finally { retomando = false; } }
+  let retomando = false;
+  async function _retomar(){
     let ab = null; try { ab = JSON.parse(localStorage.getItem(ABIERTA) || 'null'); } catch (e) {}
     if (!ab || !ab.sector || !ab.torre || P) return;
     let b = null; try { b = JSON.parse(localStorage.getItem('garmel_planilla_' + ab.sector + '|' + ab.torre) || 'null'); } catch (e) {}
@@ -476,7 +479,7 @@
     } catch (e) { console.warn('retomar la planilla:', e); }
   }
   window._plRetomar = retomar;
-  window.addEventListener('load', function(){ setTimeout(retomar, 2600); });   // después del aviso del formulario (1,8 s), que si no lo tapa
+  window.addEventListener('load', function(){ if (window._entraPlanilla219) setTimeout(entrarDelMenu, 300); else setTimeout(retomar, 2600); });   // después del aviso del formulario (1,8 s), que si no lo tapa
   function pintarCargando(){ const c = document.getElementById('pl-cuerpo'); if (c) c.innerHTML = '<p class="pl-lead">Trayendo lo último de cada apartamento de la torre…</p>'; }
   function mostrar(v){
     if (!P || !raiz) return;
@@ -924,14 +927,80 @@
     repintar();
   }
 
-  // ── el botón en el formulario, junto al ámbito ──
+  // ── 219. Entrar directo a la planilla (23-dic-2026) ──
+  // 3.024 de los 3.034 informes de apartamento salieron de la planilla, y el botón quedaba a pantalla y media. El menú abre
+  // `inspeccion.html?planilla=1`: una hoja pide lo poco que la planilla necesita (sector, torre, inspector, estatus) con la fecha en
+  // grande, lo pone en la cabecera del formulario y la abre. Las listas se copian del formulario, que sigue siendo quien manda.
+  // Se recuerdan el sector y el inspector; la TORRE no se propone, para que nadie llene la de ayer sin darse cuenta.
+  const ULTIMA = 'garmel_planilla_cab';
+  window._entraPlanilla219 = new URLSearchParams(location.search).get('planilla') === '1';
+  function sinParametro(){ const q = new URLSearchParams(location.search); q.delete('planilla'); return location.pathname + (q.toString() ? '?' + q : '') + location.hash; }
+  function ponerEnForm(id, v){ const e = typeof id === 'string' ? document.getElementById(id) : id; if (!e || e.value === v) return; e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }
+  const marcados = function(){ return [...document.querySelectorAll('#estatus .ck-lbl.on input')].map(function(i){ return i.value; }); };
+  async function entrarDelMenu(){
+    await retomar();   // si quedó una planilla a medias, es esa la que se abre
+    if (P) { try { history.replaceState(history.state, '', sinParametro()); } catch (e) {} return; }
+    hojaDeEntrada(true);
+  }
+  function hojaDeEntrada(delMenu){
+    if (document.getElementById('pl-entrada')) return;
+    const $f = function(id){ return document.getElementById(id); }, ins = document.querySelector('.inspector-select');
+    let u = {}; try { u = JSON.parse(localStorage.getItem(ULTIMA) || '{}') || {}; } catch (e) {}
+    const fijo = !delMenu && !!$f('torre').value;   // el formulario ya dice la torre: aquí no se cambia por accidente
+    if (!$f('convenio').value && u.convenio) ponerEnForm('convenio', u.convenio);
+    if (ins && !ins.value && u.inspector && [...ins.options].some(function(o){ return o.value === u.inspector; })) ponerEnForm(ins, u.inspector);
+    const c = document.createElement('div'); c.id = 'pl-entrada';
+    c.innerHTML = '<div class="pe-caja" role="dialog" aria-modal="true" aria-labelledby="pe-tit"><h2 id="pe-tit">📋 Planilla de la torre</h2>' +
+      '<div class="pe-fecha"><span id="pe-dia" role="status"></span><button type="button" id="pe-otra">Cambiar</button><input type="date" id="pe-fecha" aria-label="Fecha de la visita" hidden></div>' +
+      '<label for="pe-sector">Sector</label><select id="pe-sector"></select><label for="pe-torre">Torre</label><select id="pe-torre"></select>' +
+      '<label for="pe-insp">Inspector</label><select id="pe-insp"></select>' +
+      '<div class="pe-rot" id="pe-rest">Estatus de la obra</div><div class="pe-est" role="group" aria-labelledby="pe-rest"></div>' +
+      '<div class="pe-falta" id="pe-falta" role="alert"></div><button type="button" class="pe-abrir" id="pe-abrir">Abrir la planilla</button>' +
+      '<button type="button" class="pe-otro" id="pe-form">' + (delMenu ? 'Ir al formulario completo' : 'Volver al formulario') + '</button></div>';
+    document.body.appendChild(c);
+    const copiar = function(de, a){ a.innerHTML = [...de.options].filter(function(o){ return !o.hidden && !/^(NO_REG|OTRO)$/.test(o.value); }).map(function(o){ return '<option value="' + esc(o.value) + '">' + esc(o.textContent.trim()) + '</option>'; }).join(''); a.value = de.value; if (a.selectedIndex < 0) a.selectedIndex = 0; };
+    const pinta = function(){
+      $f('pe-falta').textContent = '';
+      copiar($f('convenio'), $f('pe-sector')); copiar($f('torre'), $f('pe-torre')); if (ins) copiar(ins, $f('pe-insp'));
+      $f('pe-sector').disabled = $f('pe-torre').disabled = fijo;
+      const v = $f('fecha').value, dia = $f('pe-dia'); $f('pe-fecha').value = v; $f('pe-fecha').max = HOY();
+      dia.textContent = v ? diaSemana(v) + ' ' + fechaLarga(v) + (v === HOY() ? ' · hoy' : ' · ⚠️ no\u00a0es\u00a0hoy') : 'Falta la fecha'; dia.className = v === HOY() ? '' : 'otra';
+      const on = marcados();
+      c.querySelector('.pe-est').innerHTML = [...document.querySelectorAll('#estatus .ck-lbl input')].map(function(i){ return '<button type="button" data-v="' + esc(i.value) + '" aria-pressed="' + (on.indexOf(i.value) >= 0) + '">' + esc(i.closest('.ck-lbl').textContent.trim()) + '</button>'; }).join('');
+      c.querySelectorAll('.pe-est button').forEach(function(b){ b.onclick = function(){ tocarEstatus(b.dataset.v); pinta(); const n = [...c.querySelectorAll('.pe-est button')].find(function(x){ return x.dataset.v === b.dataset.v; }); if (n) n.focus(); }; });
+    };
+    const tocarEstatus = function(v){ const i = [...document.querySelectorAll('#estatus .ck-lbl input')].find(function(x){ return x.value === v; }); if (i) i.closest('.ck-lbl').click(); };
+    $f('pe-sector').onchange = function(){ ponerEnForm('convenio', this.value); pinta(); };
+    $f('pe-torre').onchange = function(){ ponerEnForm('torre', this.value); if (this.value && this.value === u.torre && !marcados().length) (u.estatus || []).forEach(tocarEstatus); pinta(); };
+    $f('pe-insp').onchange = function(){ if (ins) ponerEnForm(ins, this.value); pinta(); };
+    $f('pe-fecha').onchange = function(){ if (this.value) ponerEnForm('fecha', this.value); pinta(); };
+    $f('pe-otra').onclick = function(){ $f('pe-fecha').hidden = false; this.hidden = true; $f('pe-fecha').focus(); };
+    $f('pe-form').onclick = function(){ if (delMenu) location.replace(sinParametro()); else c.remove(); };
+    $f('pe-abrir').onclick = async function(){
+      const f = []; if (!$f('pe-sector').value) f.push('el sector'); if (!$f('pe-torre').value) f.push('la torre'); if (!$f('pe-insp').value) f.push('el inspector'); if (!marcados().length) f.push('el estatus de la obra');
+      $f('pe-falta').textContent = f.length ? 'Falta ' + f.join(', ') + '.' : ''; if (f.length) return;
+      this.disabled = true;
+      try { await window.abrirPlanilla(); } finally { if (document.body.contains(c)) { this.disabled = false; pinta(); } }
+    };
+    pinta(); setTimeout(function(){ const s = $f($f('pe-sector').value ? 'pe-torre' : 'pe-sector'); if (s) s.focus(); }, 30);
+  }
+  // La planilla se abrió: la hoja sobra, el enlace vuelve a ser el del formulario y se recuerda la cabecera.
+  function yaAbrio(d){
+    const c = document.getElementById('pl-entrada'); if (c) c.remove();
+    if (window._entraPlanilla219) { try { history.replaceState(history.state, '', sinParametro()); } catch (e) {} }
+    try { localStorage.setItem(ULTIMA, JSON.stringify({ convenio: d.convenio || '', torre: d.torre || '', inspector: (d.inspectores || [])[0] || '', estatus: d.estatus || [] })); } catch (e) {}
+  }
+
+  // ── el botón en el formulario ── (219: arriba del todo; antes iba después de los del ámbito, a pantalla y media)
   function boton(){
-    // Después de los botones del ámbito (apartamento, torre, estructura), no entre ellos.
-    const t = document.getElementById('btnAmbEstr') || document.getElementById('btnAmbTorre'); if (!t || document.getElementById('btn-planilla')) return;
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'btn-planilla'; b.className = 'btn-planilla';
+    const t = document.querySelector('.meta-card'); if (!t || document.getElementById('btn-planilla')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'btn-planilla'; b.className = 'btn-planilla solo-pantalla';
     b.textContent = '📋 Planilla de la torre'; b.title = 'Varios apartamentos a la vez: el último % en gris, se cambia solo lo que avanzó';
-    b.onclick = function(){ abrirPlanilla(); };
-    t.parentNode.insertBefore(b, t.nextSibling);
+    b.onclick = function(){
+      const d = getFormData(), lleno = function(l){ return (l || []).filter(Boolean).length; };
+      if (document.getElementById('convenio').value && document.getElementById('torre').value && d.fecha && lleno(d.inspectores) && lleno(d.estatus)) abrirPlanilla(); else hojaDeEntrada(false);
+    };
+    t.insertBefore(b, t.firstChild);
   }
   if (document.readyState !== 'loading') setTimeout(boton, 0); else document.addEventListener('DOMContentLoaded', boton);
 
@@ -965,7 +1034,16 @@
 
   const st = document.createElement('style');
   st.textContent = [
-    'button.btn-planilla{padding:6px 15px;border:2px solid #1f6f8b;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;background:#eef7fa;color:#1f4f63;min-height:44px}',
+    'button.btn-planilla{display:block;width:100%;padding:12px 16px;margin:0 0 14px;border:0;border-radius:10px;font-size:17px;font-weight:800;cursor:pointer;background:#1f6f8b;color:#fff;min-height:52px}',
+    '#pl-entrada{position:fixed;inset:0;z-index:2400;background:#eef2f5;overflow:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(20px + env(safe-area-inset-bottom,0px))}',
+    '#pl-entrada .pe-caja{max-width:480px;margin:0 auto;background:#fff;border-radius:14px;padding:16px}#pl-entrada h2{margin:0 0 10px;font-size:20px;color:#1a237e}',
+    '#pl-entrada label,#pl-entrada .pe-rot{display:block;font-size:14px;font-weight:700;color:#37474f;margin:12px 0 4px}',
+    '#pl-entrada select,#pl-entrada input[type="date"]{width:100%;min-height:50px;border:1px solid #c5ced6;border-radius:8px;padding:0 10px;font-size:17px;background:#fff;color:#13212c;box-sizing:border-box}#pl-entrada select:disabled{background:#eef2f5}',
+    '#pl-entrada .pe-fecha{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}#pl-entrada #pe-dia{font-size:21px;font-weight:800;color:#13212c}#pl-entrada #pe-dia.otra{background:#fef3c7;color:#78350f;border-radius:8px;padding:4px 10px}',
+    '#pl-entrada #pe-otra{min-height:44px;padding:0 14px;border:1px solid #c5ced6;border-radius:8px;background:#fff;font-size:14px;font-weight:700;color:#1f4f63}#pl-entrada [hidden]{display:none!important}',
+    '#pl-entrada .pe-est{display:grid;grid-template-columns:1fr 1fr;gap:8px}#pl-entrada .pe-est button{min-height:48px;border:1px solid #c5ced6;border-radius:8px;background:#fff;font-size:15px;font-weight:700;color:#13212c}#pl-entrada .pe-est button[aria-pressed="true"]{background:#1a237e;border-color:#1a237e;color:#fff}',
+    '#pl-entrada .pe-falta{color:#b42318;font-weight:700;font-size:15px;min-height:22px;margin:12px 0 6px}#pl-entrada .pe-abrir{width:100%;min-height:54px;border:0;border-radius:10px;background:#1f6f8b;color:#fff;font-size:18px;font-weight:800}#pl-entrada .pe-abrir:disabled{opacity:.5}',
+    '#pl-entrada .pe-otro{width:100%;min-height:48px;margin-top:8px;border:0;background:none;font-size:15px;font-weight:700;color:#1a237e}@media print{#pl-entrada{display:none!important}}',
     '#planilla{position:fixed;inset:0;z-index:2500;background:#eef2f5;color:#13212c;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 0 120px;font-size:15px}',
     '#planilla[hidden]{display:none}body.pl-abierta{overflow:hidden}',
     '#planilla .pl-top{position:sticky;top:0;z-index:5;background:#1a237e;color:#fff;padding:8px 12px calc(6px);padding-top:calc(8px + env(safe-area-inset-top,0px))}',
@@ -975,6 +1053,7 @@
     '#planilla .pl-volver{flex:0 0 auto;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;font-weight:700;font-size:14px}',
     '#planilla .pl-tit{display:flex;flex-direction:column;line-height:1.2;min-width:0}#planilla .pl-tit b{font-size:17px}#planilla .pl-tit span{font-size:12.5px;opacity:.85}',
     '#planilla .pl-cab{font-size:13px;margin:6px 0 4px;opacity:.95}#planilla .pl-nota{opacity:.7}',
+    '#planilla .pl-fecha{display:block;font-size:18px;line-height:1.35}#planilla .pl-fecha b{font-weight:800}',
     '#planilla .pl-otrafecha{display:inline-block;background:#fef3c7;color:#78350f;border-radius:6px;padding:1px 7px;font-weight:700;opacity:1}',
     '#planilla .pl-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-top:4px}',
     '#planilla .pl-tabs button{flex:0 0 auto;min-height:44px;padding:0 11px;border-radius:22px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font-weight:700;font-size:15px}',

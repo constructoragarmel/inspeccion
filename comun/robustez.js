@@ -407,6 +407,7 @@ window.addEventListener('load', function(){
   setTimeout(function(){
     try {
       const id = localStorage.getItem('garmel_actual');
+      if (window._entraPlanilla219) return;   // se entró a la planilla: el informe a medias sigue en Informes y se recupera al abrir el formulario
       if (!id || _idEnEdicion) return;
       const lista = getSavedReports();
       const i = lista.findIndex(function(b){ return b && b.id === id && !b.enviado; });
